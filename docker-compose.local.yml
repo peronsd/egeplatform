@@ -1,0 +1,8 @@
+# Локальный тест prod-сборки на порту 8080 (чтобы не конфликтовать с портом 80,
+# который может быть занят службами Windows/IIS и не виден из WSL).
+# Использование:
+#   COMPOSE_PROJECT_NAME=botprod docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --build
+services:
+  frontend:
+    ports:
+      - "8080:80"

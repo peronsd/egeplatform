@@ -1,0 +1,97 @@
+# Production-конфигурация платформы ЕГЭ Информатика.
+# Использование:
+#   1. На сервере создайте backend/.env (копия backend/.env.example + свои секреты)
+#   2. docker compose -f docker-compose.prod.yml up -d --build
+#   3. docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
+#
+# Наружу открыт ТОЛЬКО порт 80 (frontend/nginx). PostgreSQL и Redis
+# доступны только внутри docker-сети. Пароль БД можно переопределить
+# переменной окружения POSTGRES_PASSWORD при запуске compose.
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ege_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ege_password}
+      POSTGRES_DB: ege_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ege_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    # ports не публикуем — БД видна только внутри сети
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    env_file:
+      - ./backend/.env            # JWT_SECRET, TEACHER_REGISTRATION_KEY, CORS_ORIGINS и т.д.
+    environment:
+      APP_ENV: production          # закрывает Swagger/OpenAPI (см. app/main.py)
+      # Переопределяем на хосты внутри docker-сети (environment важнее env_file)
+      DATABASE_URL: postgresql://ege_user:${POSTGRES_PASSWORD:-ege_password}@postgres:5432/ege_db
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - uploads_data:/app/uploads  # файлы не теряются при пересоздании контейнера
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    # ports не публикуем — наружу ходим только через frontend/nginx
+
+  frontend:
+    build:
+      context: .
+      dockerfile: ./frontend/Dockerfile   # production: nginx + собранный React
+    ports:
+      - "80:80"                           # единственный публичный порт
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─── HTTPS (опционально) ────────────────────────────────────────────────
+  # Автоматический HTTPS через Caddy (Let's Encrypt). Чтобы включить:
+  #   1. Создайте Caddyfile:  ваш-домен.ru { reverse_proxy frontend:80 }
+  #   2. Раскомментируйте сервис caddy и volume caddy_data ниже
+  #   3. У frontend заберите публикацию порта (уберите "80:80"),
+  #      чтобы Caddy был единственным входом
+  # caddy:
+  #   image: caddy:2
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #   restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
+  # caddy_data:   # раскомментировать вместе с сервисом caddy

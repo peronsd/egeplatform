@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+.git
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+*.log
+dist
+**/dist
+.venv
+venv/
+# Загруженные файлы учеников — не попадают в образ
+backend/uploads/
+uploads/
