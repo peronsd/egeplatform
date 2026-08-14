@@ -68,7 +68,6 @@ function LessonForm({ initialData, onClose }) {
   const createMutation = useMutation({
     mutationFn: async (data) => isEdit ? lessonsApi.update(initialData.id, data) : lessonsApi.create(data),
     onSuccess: () => {
-      cleanupUploadedOriginals()
       queryClient.invalidateQueries(['teacherLessons']); toast.success(isEdit ? 'Занятие обновлено' : 'Занятие создано'); onClose()
     },
     onError: (err) => toast.error(err.response?.data?.detail || 'Ошибка'),
@@ -282,7 +281,6 @@ function LessonDetail({ lessonId, onClose }) {
   const saveEditMutation = useMutation({
     mutationFn: (data) => lessonsApi.update(lessonId, data),
     onSuccess: () => {
-      cleanupUploadOriginals()
       queryClient.invalidateQueries(['teacherLessonDetail', lessonId])
       queryClient.invalidateQueries(['teacherLessons'])
       toast.success('Занятие обновлено')
