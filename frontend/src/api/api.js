@@ -300,6 +300,7 @@ export const accessCodesApi = {
 // Tasks API
 export const tasksApi = {
   getTasks: (params) => api.get('/tasks/', { params }),
+  getTasksCount: (params) => api.get('/tasks/count', { params }),
   getTask: (id) => api.get(`/tasks/${id}`),
   createTask: (data) => api.post('/tasks/', data),
   updateTask: (id, data) => api.put(`/tasks/${id}`, data),

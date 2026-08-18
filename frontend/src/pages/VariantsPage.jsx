@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -27,6 +27,8 @@ function VariantsPage() {
   const queryClient = useQueryClient()
   const [expandedId, setExpandedId] = useState(null)
   const [detailAttemptId, setDetailAttemptId] = useState(null)
+  const [displayLimit, setDisplayLimit] = useState(20)
+  const observerTarget = useRef(null)
 
   // Назначенные варианты
   const { data: assignedVariants, isLoading } = useQuery({
@@ -34,6 +36,26 @@ function VariantsPage() {
     queryFn: () => variantsApi.getMyAssigned().then(res => res.data),
     refetchOnWindowFocus: true,
   })
+
+  const totalVariants = assignedVariants?.length || 0
+  const hasMore = displayLimit < totalVariants
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setDisplayLimit(prev => prev + 20)
+        }
+      },
+      { rootMargin: '300px' }
+    )
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore])
 
   // Детали попытки
   const { data: attemptDetails } = useQuery({
@@ -75,7 +97,11 @@ function VariantsPage() {
   }
 
   const activeVariants = assignedVariants?.filter(v => v.status !== 'completed') || []
-  const completedVariants = assignedVariants?.filter(v => v.status === 'completed') || []
+  const completedVariants = (assignedVariants?.filter(v => v.status === 'completed') || [])
+    .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))
+
+  const paginatedActive = activeVariants.slice(0, displayLimit)
+  const paginatedCompleted = completedVariants.slice(0, displayLimit)
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -102,7 +128,7 @@ function VariantsPage() {
                 Активные ({activeVariants.length})
               </h2>
 
-              {activeVariants.map(v => {
+              {paginatedActive.map(v => {
                 const isExpanded = expandedId === v.attempt_id
                 const progress = v.task_count > 0 ? Math.round(v.submitted_count / v.task_count * 100) : 0
 
@@ -202,7 +228,7 @@ function VariantsPage() {
                 Выполненные ({completedVariants.length})
               </h2>
 
-              {completedVariants.map(v => {
+              {paginatedCompleted.map(v => {
                 const isExpanded = expandedId === v.attempt_id
 
                 return (
@@ -362,6 +388,20 @@ function VariantsPage() {
               })}
             </div>
           )}
+          {/* Bottom sentinel and loading indicator */}
+          <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={() => setDisplayLimit(prev => prev + 20)}
+                className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+              >
+                Загрузить ещё
+              </button>
+            ) : totalVariants > 0 ? (
+              <span className="text-gray-500 text-sm">Все варианты загружены</span>
+            ) : null}
+          </div>
         </>
       )}
     </div>

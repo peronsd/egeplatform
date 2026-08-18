@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileText, Search, X, CheckCircle, Code, ExternalLink, Send, Clock } from 'lucide-react'
 import { tasksApi, submissionsApi } from '../api/api'
 import { useAuthStore } from '../store/useStore'
@@ -256,18 +256,55 @@ function TasksPage() {
   const [selectedTopic, setSelectedTopic] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTask, setSelectedTask] = useState(null)
-  const user = useAuthStore((state) => state.user)
+  const observerTarget = useRef(null)
 
-  const { data: tasks, isLoading } = useQuery({
-    queryKey: ['tasks', selectedNumber, selectedTopic],
+  const { data: countData } = useQuery({
+    queryKey: ['tasksCount', selectedNumber, selectedTopic],
     queryFn: async () => {
       const params = {}
+      if (selectedNumber) params.number = selectedNumber
+      if (selectedTopic) params.topic = selectedTopic
+      const response = await tasksApi.getTasksCount(params)
+      return response.data.total
+    },
+  })
+
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+  } = useInfiniteQuery({
+    queryKey: ['tasks', selectedNumber, selectedTopic],
+    queryFn: async ({ pageParam = 0 }) => {
+      const params = { skip: pageParam * 20, limit: 20 }
       if (selectedNumber) params.number = selectedNumber
       if (selectedTopic) params.topic = selectedTopic
       const response = await tasksApi.getTasks(params)
       return response.data
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) => {
+      if (!lastPage || lastPage.length < 20) return undefined
+      return allPages.length
+    },
   })
+
+  const allTasks = useMemo(() => {
+    if (!data?.pages) return []
+    const seen = new Set()
+    const result = []
+    for (const page of data.pages) {
+      for (const task of page) {
+        if (!seen.has(task.id)) {
+          seen.add(task.id)
+          result.push(task)
+        }
+      }
+    }
+    return result
+  }, [data])
 
   const { data: topics } = useQuery({
     queryKey: ['topics'],
@@ -290,42 +327,64 @@ function TasksPage() {
   })
 
   // Группируем submissions по task_id для отображения последнего результата
-  const latestSubmissionsByTask = {}
-  mySubmissions?.forEach(s => {
-    if (!latestSubmissionsByTask[s.task_id] || new Date(s.submitted_at) > new Date(latestSubmissionsByTask[s.task_id].submitted_at)) {
-      latestSubmissionsByTask[s.task_id] = s
-    }
-  })
+  const latestSubmissionsByTask = useMemo(() => {
+    const map = {}
+    mySubmissions?.forEach((s) => {
+      if (!map[s.task_id] || new Date(s.submitted_at) > new Date(map[s.task_id].submitted_at)) {
+        map[s.task_id] = s
+      }
+    })
+    return map
+  }, [mySubmissions])
 
   // Галочка ставится только если ПОСЛЕДНЕЕ решение правильное
-  const completedTaskIds = new Set(
-    Object.values(latestSubmissionsByTask).filter(s => s.is_correct).map(s => s.task_id)
-  )
-
-  const filteredTasks = tasks?.filter((task) => {
-    const q = searchQuery.toLowerCase()
-    if (!q) return true
-    return (
-      task.id.toString().includes(q) ||
-      task.title.toLowerCase().includes(q) ||
-      task.description.toLowerCase().includes(q) ||
-      task.topic.toLowerCase().includes(q)
+  const completedTaskIds = useMemo(() => {
+    return new Set(
+      Object.values(latestSubmissionsByTask)
+        .filter((s) => s.is_correct)
+        .map((s) => s.task_id)
     )
-  })
+  }, [latestSubmissionsByTask])
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-      </div>
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return allTasks
+    return allTasks.filter((task) => {
+      return (
+        task.id.toString().includes(q) ||
+        task.title.toLowerCase().includes(q) ||
+        task.description.toLowerCase().includes(q) ||
+        task.topic.toLowerCase().includes(q)
+      )
+    })
+  }, [allTasks, searchQuery])
+
+  const totalCount = countData ?? 0
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage()
+        }
+      },
+      { rootMargin: '300px' }
     )
-  }
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+
 
   return (
     <div className="space-y-6 animate-fadeIn">
       <div>
         <h1 className="text-3xl font-bold mb-2">Задания</h1>
-        <p className="text-gray-400">{tasks?.length || 0} заданий доступно</p>
+        <p className="text-gray-400">{totalCount} заданий доступно</p>
       </div>
 
       {/* Filters */}
@@ -402,7 +461,11 @@ function TasksPage() {
       </div>
 
       {/* Tasks list */}
-      {!filteredTasks || filteredTasks.length === 0 ? (
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20">
+          <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+        </div>
+      ) : !filteredTasks || filteredTasks.length === 0 ? (
         <div className="card text-center py-12">
           <FileText className="w-16 h-16 mx-auto mb-4 text-gray-600" />
           <h3 className="text-xl font-semibold mb-2">Заданий не найдено</h3>
@@ -464,6 +527,26 @@ function TasksPage() {
               </div>
             )
           })}
+
+          {/* Bottom sentinel and loading indicator */}
+          <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+            {isFetchingNextPage ? (
+              <div className="flex items-center justify-center gap-2 text-gray-400 text-sm">
+                <div className="w-5 h-5 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+                <span>Загрузка следующих заданий...</span>
+              </div>
+            ) : hasNextPage ? (
+              <button
+                type="button"
+                onClick={() => fetchNextPage()}
+                className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+              >
+                Загрузить ещё
+              </button>
+            ) : allTasks.length > 0 ? (
+              <span className="text-gray-500 text-sm">Все задания загружены</span>
+            ) : null}
+          </div>
         </div>
       )}
 

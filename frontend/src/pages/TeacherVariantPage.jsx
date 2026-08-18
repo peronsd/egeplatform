@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { DateTimeInput } from '../utils/dateUtils'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -149,19 +149,51 @@ export default function TeacherVariantPage() {
     enabled: !!detailAttemptId,
   })
 
+  const [displayLimit, setDisplayLimit] = useState(20)
+  const observerTarget = useRef(null)
+
+  useEffect(() => {
+    setDisplayLimit(20)
+  }, [groupBy])
+
+  const paginatedAssignments = useMemo(() => {
+    if (!assignments) return []
+    return assignments.slice(0, displayLimit)
+  }, [assignments, displayLimit])
+
+  const totalAssignments = assignments?.length || 0
+  const hasMore = displayLimit < totalAssignments
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setDisplayLimit(prev => prev + 20)
+        }
+      },
+      { rootMargin: '300px' }
+    )
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore])
+
   // Группировка
   const groupedAssignments = useMemo(() => {
-    if (!assignments) return {}
-    if (groupBy === 'none') return { 'all': assignments }
+    if (!paginatedAssignments) return {}
+    if (groupBy === 'none') return { 'all': paginatedAssignments }
 
     const groups = {}
-    assignments.forEach(a => {
+    paginatedAssignments.forEach(a => {
       const key = groupBy === 'student' ? `${a.student?.full_name || 'Неизвестный'} (${a.student?.id})` : a.variant_title
       if (!groups[key]) groups[key] = []
       groups[key].push(a)
     })
     return groups
-  }, [assignments, groupBy])
+  }, [paginatedAssignments, groupBy])
 
   // Мутация для продления дедлайна
   const extendDeadlineMutation = useMutation({
@@ -542,6 +574,21 @@ export default function TeacherVariantPage() {
                 </div>
               </div>
             ))}
+
+            {/* Bottom sentinel and loading indicator */}
+            <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+              {hasMore ? (
+                <button
+                  type="button"
+                  onClick={() => setDisplayLimit(prev => prev + 20)}
+                  className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+                >
+                  Загрузить ещё
+                </button>
+              ) : totalAssignments > 0 ? (
+                <span className="text-gray-500 text-sm">Все варианты загружены</span>
+              ) : null}
+            </div>
           </div>
         )}
 

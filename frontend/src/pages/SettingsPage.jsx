@@ -125,55 +125,60 @@ function TemplateEditor({ onSave }) {
         </div>
       )}
 
-      {Array.from({ length: 27 }, (_, i) => i + 1).map(num => {
-        const t = templates[num]
-        const isEditing = editingNumber === num
-        return (
-          <div key={num} className="card">
-            <div className="flex items-center gap-3">
-              <span className="w-8 h-8 bg-primary-500/20 text-primary-400 rounded-lg flex items-center justify-center text-sm font-bold">{num}</span>
-              <span className="text-sm font-medium text-white flex-1">Задание {num}</span>
-              {t ? (
-                <span className="text-xs text-green-400">Есть шаблон</span>
-              ) : (
-                <span className="text-xs text-gray-500">Пусто</span>
-              )}
-              {isEditing ? (
-                <button onClick={() => setEditingNumber(null)} className="p-1 text-gray-400 hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
-              ) : (
-                <button onClick={() => { setEditingNumber(num); setEditContent(t?.content || '') }}
-                  className="p-1 text-gray-400 hover:text-primary-400">
-                  <ChevronDown className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {isEditing && (
-              <div className="mt-3 pt-3 border-t border-dark-border/50 space-y-3">
-                <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)}
-                  rows={6} placeholder="Шаблон для задания (Markdown + LaTeX)..."
-                  className="w-full bg-dark-bg border border-dark-border rounded-lg px-4 py-3 text-white font-mono text-sm placeholder-gray-500 focus:outline-none focus:border-primary-500 resize-none" />
-
-                {editContent && (
-                  <div className="p-3 bg-dark-surface rounded-lg">
-                    <MarkdownRenderer content={editContent} />
-                  </div>
-                )}
-
-                <div className="flex justify-end">
-                  <button onClick={() => handlePush(num, editContent)} disabled={pushMutation.isPending}
-                    className="flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg text-sm transition-colors disabled:opacity-50">
-                    <Send className="w-4 h-4" />
-                    {pushMutation.isPending ? 'Обновление...' : 'Обновить у всех учеников'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )
-      })}
+      {(() => {                                                                                                                                                                                                        
+        const taskNums = [...Array.from({ length: 18 }, (_, i) => i + 1), '19-21', ...Array.from({ length: 6 }, (_, i) => i + 22)]                                                                                     
+        return taskNums.map(num => {                                                                                                                                                                                   
+          const isCombined = num === '19-21'                                                                                                                                                                           
+          const templateKey = isCombined ? 19 : num                                                                                                                                                                    
+          const t = templates[templateKey]                                                                                                                                                                             
+          const isEditing = editingNumber === num                                                                                                                                                                      
+          return (                                                                                                                                                                                                     
+            <div key={num} className="card">                                                                                                                                                                           
+              <div className="flex items-center gap-3">                                                                                                                                                                
+                <span className="w-8 h-8 bg-primary-500/20 text-primary-400 rounded-lg flex items-center justify-center text-sm font-bold text-center leading-tight flex-shrink-0">{isCombined ? '19-21' : num}</span>                                         
+                <span className="text-sm font-medium text-white flex-1">Задание {isCombined ? '19-21' : num}</span>                                                                                            
+                {t ? (                                                                                                                                                                                                 
+                  <span className="text-xs text-green-400">Есть шаблон</span>                                                                                                                                          
+                ) : (                                                                                                                                                                                                  
+                  <span className="text-xs text-gray-500">Пусто</span>                                                                                                                                                 
+                )}                                                                                                                                                                                                     
+                {isEditing ? (                                                                                                                                                                                         
+                  <button onClick={() => setEditingNumber(null)} className="p-1 text-gray-400 hover:text-white">                                                                                                       
+                    <X className="w-4 h-4" />                                                                                                                                                                          
+                  </button>                                                                                                                                                                                            
+                ) : (                                                                                                                                                                                                  
+                  <button onClick={() => { setEditingNumber(num); setEditContent(t?.content || '') }}                                                                                                                  
+                    className="p-1 text-gray-400 hover:text-primary-400">                                                                                                                                              
+                    <ChevronDown className="w-4 h-4" />                                                                                                                                                                
+                  </button>                                                                                                                                                                                            
+                )}                                                                                                                                                                                                     
+              </div>                                                                                                                                                                                                   
+                                                                                                                                                                                                                        
+              {isEditing && (                                                                                                                                                                                          
+                <div className="mt-3 pt-3 border-t border-dark-border/50 space-y-3">                                                                                                                                   
+                  <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)}                                                                                                                       
+                    rows={6} placeholder={isCombined ? "Общий шаблон для заданий 19-21 (Markdown + LaTeX)..." : "Шаблон для задания (Markdown + LaTeX)..."}                                                            
+                    className="w-full bg-dark-bg border border-dark-border rounded-lg px-4 py-3 text-white font-mono text-sm placeholder-gray-500 focus:outline-none focus:border-primary-500 resize-none" />          
+                                                                                                                                                                                                                        
+                  {editContent && (                                                                                                                                                                                    
+                    <div className="p-3 bg-dark-surface rounded-lg">                                                                                                                                                   
+                      <MarkdownRenderer content={editContent} />                                                                                                                                                       
+                    </div>                                                                                                                                                                                             
+                  )}                                                                                                                                                                                                   
+                                                                                                                                                                                                                        
+                  <div className="flex justify-end">                                                                                                                                                                   
+                    <button onClick={() => handlePush(templateKey, editContent)} disabled={pushMutation.isPending}                                                                                                     
+                      className="flex items-center gap-2 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg text-sm transition-colors disabled:opacity-50">                                           
+                      <Send className="w-4 h-4" />                                                                                                                                                                     
+                      {pushMutation.isPending ? 'Обновление...' : 'Обновить у всех учеников'}                                                                                                                          
+                    </button>                                                                                                                                                                                          
+                  </div>                                                                                                                                                                                               
+                </div>                                                                                                                                                                                                 
+              )}                                                                                                                                                                                                       
+            </div>                                                                                                                                                                                                     
+          )                                                                                                                                                                                                            
+        })                                                                                                                                                                                                             
+      })()}
 
       {/* Общий шаблон */}
       <div className="card">

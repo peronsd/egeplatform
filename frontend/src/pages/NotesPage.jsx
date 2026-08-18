@@ -25,8 +25,8 @@ function NoteBlock({ number, content, isCollapsed, onToggle, onChange }) {
   return (
     <div className="card">
       <div className="flex items-center gap-3 cursor-pointer" onClick={onToggle}>
-        <span className="w-8 h-8 bg-primary-500/20 text-primary-400 rounded-lg flex items-center justify-center text-sm font-bold">{number}</span>
-        <span className="text-sm font-medium text-white flex-1">Задание {number}</span>
+        <span className="w-8 h-8 bg-primary-500/20 text-primary-400 rounded-lg flex items-center justify-center text-sm font-bold text-center leading-tight flex-shrink-0">{number}</span>
+        <span className="text-sm font-medium text-white flex-1">Задание {number === '19-21' ? '19-21' : number}</span>
         {content && <span className="text-xs text-green-400">Есть шаблон</span>}
         {isCollapsed ? <ChevronRight className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
       </div>
@@ -90,11 +90,15 @@ export default function NotesPage({ studentId = null }) {
     if (savedNotes) {
       const notesMap = {}
       const collapsedMap = {}
-      for (let i = 1; i <= 27; i++) {
-        const saved = savedNotes.notes?.find(n => n.task_number === i)
-        notesMap[i] = saved?.content || ''
-        collapsedMap[i] = saved?.is_collapsed ?? true
-      }
+      const taskNums = [...Array.from({ length: 18 }, (_, i) => i + 1), ...Array.from({ length: 6 }, (_, i) => i + 22)]                                                                                                
+      for (const num of taskNums) {                                                                                                                                                                                    
+        const saved = savedNotes.notes?.find(n => n.task_number === num)                                                                                                                                               
+        notesMap[num] = saved?.content || ''                                                                                                                                                                           
+        collapsedMap[num] = saved?.is_collapsed ?? true                                                                                                                                                                
+      }                                                                                                                                                                                                                
+      // For combined 19-21, use task 19's data                                                                                                                                                                        
+      notesMap['19-21'] = notesMap[19] || ''                                                                                                                                                                           
+      collapsedMap['19-21'] = collapsedMap[19] ?? true
       setNotes(notesMap)
       setCollapsed(collapsedMap)
       setGeneralNote(savedNotes.general?.content || '')
@@ -103,11 +107,21 @@ export default function NotesPage({ studentId = null }) {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const notesList = Object.entries(notes).map(([num, content]) => ({
-        task_number: parseInt(num),
-        content: content || null,
-        is_collapsed: collapsed[parseInt(num)] ?? true,
-      }))
+      const notesList = Object.entries(notes).map(([num, content]) => {                                                                                                                                                
+        const taskNumber = num === '19-21' ? 19 : parseInt(num)                                                                                                                                                        
+        return {                                                                                                                                                                                                       
+          task_number: taskNumber,                                                                                                                                                                                     
+          content: content || null,                                                                                                                                                                                    
+          is_collapsed: collapsed[taskNumber] ?? true,                                                                                                                                                                 
+        }                                                                                                                                                                                                              
+      })                                                                                                                                                                                                               
+      // Deduplicate by task_number                                                                                                                                                                                    
+      const uniqueNotes = Object.values(notesList.reduce((acc, n) => {                                                                                                                                                 
+        if (!acc[n.task_number] || acc[n.task_number].content === '') {                                                                                                                                                
+          acc[n.task_number] = n                                                                                                                                                                                       
+        }                                                                                                                                                                                                              
+        return acc                                                                                                                                                                                                     
+      }, {}))
       const data = { notes: notesList, general: { content: generalNote || null } }
       if (studentId) await notesApi.saveStudentNotes(studentId, data)
       else await notesApi.saveMyNotes(data)
@@ -142,10 +156,17 @@ export default function NotesPage({ studentId = null }) {
       </div>
 
       <div className="space-y-2">
-        {Array.from({ length: 27 }, (_, i) => i + 1).map(number => (
-          <NoteBlock key={number} number={number} content={notes[number]} isCollapsed={collapsed[number] ?? true}
-            onToggle={() => handleToggle(number)} onChange={(content) => handleNoteChange(number, content)} />
-        ))}
+        {(() => {                                                                                                                                                                                                      
+          const taskNums = [...Array.from({ length: 18 }, (_, i) => i + 1), '19-21', ...Array.from({ length: 6 }, (_, i) => i + 22)]                                                                                   
+          return taskNums.map(num => {                                                                                                                                                                                 
+            const isCombined = num === '19-21'                                                                                                                                                                         
+            const templateKey = isCombined ? 19 : num                                                                                                                                                                  
+            return (                                                                                                                                                                                                   
+              <NoteBlock key={num} number={isCombined ? '19-21' : num} content={notes[templateKey]} isCollapsed={collapsed[templateKey] ?? true}                                                                       
+                onToggle={() => handleToggle(templateKey)} onChange={(content) => handleNoteChange(templateKey, content)} />                                                                                           
+            )                                                                                                                                                                                                          
+          })                                                                                                                                                                                                           
+        })()}
       </div>
 
       <div className="card">

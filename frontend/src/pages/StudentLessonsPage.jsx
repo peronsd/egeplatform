@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { lessonsApi } from '../api/api'
 import { useAuthStore } from '../store/useStore'
@@ -25,11 +25,52 @@ export default function StudentLessonsPage() {
   const [noteText, setNoteText] = useState({})
   const [filter, setFilter] = useState('all')
   const [confirmDeleteNote, setConfirmDeleteNote] = useState(null)
+  const [displayLimit, setDisplayLimit] = useState(20)
+  const observerTarget = useRef(null)
 
   const { data: lessons, isLoading } = useQuery({
     queryKey: ['myLessons'],
     queryFn: () => lessonsApi.getMy().then(res => res.data),
   })
+
+  const filteredLessons = lessons?.filter(l => {
+    if (filter === 'all') return true
+    return l.status === filter
+  }) || []
+
+  const paginatedLessons = filteredLessons.slice(0, displayLimit)
+
+  const totalLessons = filteredLessons.length
+  const hasMore = displayLimit < totalLessons
+
+  const hasTeacherComments = (lesson) => {
+    return lesson.notes?.some(n => n.author_role === 'teacher') || false
+  }
+
+  const hasOtherStudentComments = (lesson) => {
+    return lesson.notes?.some(n => n.author_role === 'student' && n.author_id !== user?.id) || false
+  }
+
+  useEffect(() => {
+    setDisplayLimit(20)
+  }, [filter])
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setDisplayLimit(prev => prev + 20)
+        }
+      },
+      { rootMargin: '300px' }
+    )
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore, displayLimit, filter])
 
   const addNoteMutation = useMutation({
     mutationFn: ({ lessonId, text }) => lessonsApi.addMyNote(lessonId, { text }),
@@ -46,11 +87,6 @@ export default function StudentLessonsPage() {
       toast.success('Заметка удалена')
     },
   })
-
-  const filteredLessons = lessons?.filter(l => {
-    if (filter === 'all') return true
-    return l.status === filter
-  }) || []
 
   const upcomingCount = lessons?.filter(l => l.status === 'upcoming').length || 0
   const pastCount = lessons?.filter(l => l.status === 'past').length || 0
@@ -102,7 +138,7 @@ export default function StudentLessonsPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredLessons.map(lesson => {
+          {paginatedLessons.map(lesson => {
             const isExpanded = expandedId === lesson.id
             return (
               <div
@@ -150,6 +186,16 @@ export default function StudentLessonsPage() {
                           <StickyNote className="w-3 h-3" />
                           {lesson.notes?.length || 0} заметок
                         </span>
+                        {hasTeacherComments(lesson) && (
+                          <span className="flex items-center gap-1">
+                            <span className="w-2 h-2 bg-primary-400 rounded-full" title="Есть комментарий от преподавателя" />
+                          </span>
+                        )}
+                        {hasOtherStudentComments(lesson) && (
+                          <span className="flex items-center gap-1">
+                            <span className="w-2 h-2 bg-green-400 rounded-full" title="Есть комментарий от другого ученика" />
+                          </span>
+                        )}
                         {lesson.attachments?.length > 0 && (
                           <span className="flex items-center gap-1">
                             <Paperclip className="w-3 h-3" />
@@ -292,6 +338,21 @@ export default function StudentLessonsPage() {
               </div>
             )
           })}
+
+          {/* Bottom sentinel and loading indicator */}
+          <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={() => setDisplayLimit(prev => prev + 20)}
+                className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+              >
+                Загрузить ещё
+              </button>
+            ) : totalLessons > 0 ? (
+              <span className="text-gray-500 text-sm">Все занятия загружены</span>
+            ) : null}
+          </div>
         </div>
       )}
       {confirmDeleteNote && (

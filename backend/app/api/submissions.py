@@ -16,7 +16,7 @@ from ..models.models import Submission, Task, User, Attempt
 from ..core.auth import get_current_user, get_current_teacher
 from ..core.ownership import is_student_of_teacher
 from shared.models import SubmissionSchema, SubmissionStatus
-from shared.utils import evaluate_answers, get_task_scoring_rule, is_deadline_overdue
+from shared.utils import evaluate_answers, get_task_scoring_rule
 
 router = APIRouter()
 
@@ -50,7 +50,7 @@ async def create_submission(
             detail="Task not found"
         )
 
-    # Проверяем дедлайн попытки и принадлежность (IDOR-защита)
+    # Проверяем принадлежность попытки (IDOR-защита)
     if submission_data.attempt_id:
         attempt_result = await db.execute(
             select(Attempt).where(Attempt.id == submission_data.attempt_id)
@@ -61,12 +61,6 @@ async def create_submission(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Чужая попытка: решение можно привязывать только к своей попытке"
             )
-        if attempt and attempt.deadline and not attempt.is_completed:
-            if is_deadline_overdue(attempt.deadline):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Дедлайн варианта истёк"
-                )
 
     # Автоматическая проверка ответа
     is_correct = False

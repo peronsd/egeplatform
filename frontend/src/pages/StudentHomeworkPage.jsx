@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { homeworkApi, tasksApi } from '../api/api'
 import {
   BookOpen, Clock, CheckCircle, Send, MessageSquare,
-  ChevronDown, ChevronUp, Check, X, FileText, Paperclip
+  ChevronDown, ChevronUp, Check, X, FileText, Paperclip, Loader2
 } from 'lucide-react'
 import { useAuthStore } from '../store/useStore'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
@@ -45,7 +45,8 @@ function TaskItem({ task, submission, onSubmit, showLint, isOverdue }) {
   const isCorrect = submission?.is_correct
   const isChecked = submission?.status === 'checked'
   const score = submission?.score || 0
-  const isLocked = isChecked || isOverdue
+  // Deadline is informational only - students can still submit after deadline
+  const isLocked = isChecked
 
   const handleSubmit = async () => {
     if (task.answer_table_rows > 0) {
@@ -212,104 +213,85 @@ function TaskItem({ task, submission, onSubmit, showLint, isOverdue }) {
   )
 }
 
-export default function StudentHomeworkPage() {
-  const queryClient = useQueryClient()
-  const user = useAuthStore((state) => state.user)
-  const showLint = user?.pep8_check_enabled ?? false
-  const [expandedIds, setExpandedIds] = useState({})
-  const expandedIdsRef = useRef({})
+// Отдельный компонент карточки домашки с ленивой загрузкой задач
+function HomeworkCard({ 
+  hw, 
+  isCompleted, 
+  isExpanded, 
+  onToggle, 
+  onTaskSubmit, 
+  showLint,
+  user 
+}) {
+  const taskIds = hw.task_ids || []
+  const taskCount = taskIds.length
+  
+  const submittedCount = hw.submissions?.length || 0
+  const totalScore = hw.submissions?.reduce((sum, s) => sum + (s.score || 0), 0) || 0
+  const correctCount = hw.submissions?.filter(s => s.is_correct).length || 0
+  const isOverdue = hw.is_overdue
 
-  const { data: homeworks, isLoading } = useQuery({
-    queryKey: ['myActiveHomeworks'],
-    queryFn: () => homeworkApi.getMyActive().then(res => res.data),
-  })
-
-  const { data: tasksData } = useQuery({
-    queryKey: ['homework-tasks'],
+  // Ленивая загрузка ПОЛНЫХ задач только при развороте
+  const { data: tasks, isLoading: tasksLoading } = useQuery({
+    queryKey: ['homework-full-tasks-v2', hw.id],
     queryFn: async () => {
-      const hwData = homeworks || []
-      const allTaskIds = [...new Set(hwData.flatMap(hw => hw.task_ids || []))]
-      if (allTaskIds.length === 0) return []
-      const taskPromises = allTaskIds.map(id => tasksApi.getTask(id).then(r => r.data))
-      const results = await Promise.all(taskPromises)
-      return results
+      if (taskIds.length === 0) return []
+      const promises = taskIds.map(id => tasksApi.getTask(id).then(r => r.data))
+      return Promise.all(promises)
     },
-    enabled: !!homeworks,
+    enabled: isExpanded && taskIds.length > 0,
+    staleTime: 5 * 60 * 1000, // кэш 5 мин
   })
 
-  const submitMutation = useMutation({
-    mutationFn: (data) => homeworkApi.submitTask(data.assignmentId, data.taskData),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['myActiveHomeworks'])
-    },
-  })
+  // Вычисляем maxScore из загруженных задач (после первого разворота будет кэширован)
+  const maxScore = tasks?.reduce((sum, t) => sum + (t.max_score || 0), 0) || 0
 
-  const handleTaskSubmit = useCallback(async (assignmentId, taskId, data) => {
-    await submitMutation.mutateAsync({
-      assignmentId,
-      taskData: { task_id: taskId, answers: data.answers || null, code: data.code || null, student_comment: data.student_comment || null, file_url: data.file_url || null, file_name: data.file_name || null }
-    })
-    toast.success('Задание проверено!')
-  }, [submitMutation])
-
-  const toggleExpanded = (id) => {
-    setExpandedIds(prev => {
-      const next = { ...prev, [id]: !prev[id] }
-      expandedIdsRef.current = next
-      return next
-    })
-  }
-
-  if (isLoading) {
-    return <div className="flex items-center justify-center min-h-[60vh]"><div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" /></div>
-  }
-
-  const activeHomeworks = homeworks?.filter(h => h.status !== 'completed') || []
-  const completedHomeworks = homeworks?.filter(h => h.status === 'completed') || []
-
-  const renderHomework = (hw, isCompleted) => {
-    const tasks = tasksData?.filter(t => hw.task_ids.includes(t.id)) || []
-    const isExpanded = expandedIds[hw.id]
-    const submittedCount = hw.submissions?.length || 0
-    const totalScore = hw.submissions?.reduce((sum, s) => sum + (s.score || 0), 0) || 0
-    const maxScore = tasks.reduce((sum, t) => sum + t.max_score, 0)
-    const correctCount = hw.submissions?.filter(s => s.is_correct).length || 0
-
-    const isOverdue = hw.is_overdue
-
-    return (
-      <div key={hw.id} className={`bg-dark-surface rounded-xl border overflow-hidden ${isCompleted ? 'border-green-500/20' : isOverdue ? 'border-red-500/30' : 'border-dark-border/50'}`}>
-        <div className="p-4 cursor-pointer hover:bg-dark-bg/30 transition-colors" onClick={() => toggleExpanded(hw.id)}>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-white font-semibold">{hw.title}</h3>
-                {isOverdue && hw.deadline && <span className="px-2 py-0.5 bg-red-500/20 text-red-400 text-xs rounded font-medium">Просрочено {new Date(hw.deadline).toLocaleDateString('ru-RU')} {new Date(hw.deadline).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})} МСК</span>}
-                {hw.deadline && !isOverdue && !isCompleted && (
-                  <span className="text-xs text-gray-500">до {new Date(hw.deadline).toLocaleDateString('ru-RU')} МСК</span>
-                )}
-              </div>
-              {isCompleted ? (
-                <p className="text-green-400 text-sm mt-1">{correctCount}/{tasks.length} правильных · {totalScore}/{maxScore} баллов</p>
-              ) : (
-                <>
-                  {hw.description && <p className="text-gray-400 text-sm mt-1">{hw.description}</p>}
-                  <div className="text-sm text-gray-400 mt-1">{submittedCount}/{tasks.length} задач · {totalScore}/{maxScore} баллов</div>
-                </>
+  return (
+    <div className={`bg-dark-surface rounded-xl border overflow-hidden ${isCompleted ? 'border-green-500/20' : isOverdue ? 'border-red-500/30' : 'border-dark-border/50'}`}>
+      <div className="p-4 cursor-pointer hover:bg-dark-bg/30 transition-colors" onClick={() => onToggle(hw.id)}>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-white font-semibold">{hw.title}</h3>
+              {isOverdue && hw.deadline && (
+                <span className="px-2 py-0.5 bg-red-500/20 text-red-400 text-xs rounded font-medium">
+                  Просрочено {new Date(hw.deadline).toLocaleDateString('ru-RU')} {new Date(hw.deadline).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})} МСК
+                </span>
+              )}
+              {hw.deadline && !isOverdue && !isCompleted && (
+                <span className="text-xs text-gray-500">до {new Date(hw.deadline).toLocaleDateString('ru-RU')} МСК</span>
               )}
             </div>
-            {isExpanded ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
+            {isCompleted ? (
+              <p className="text-green-400 text-sm mt-1">
+                {correctCount}/{taskCount} правильных · {totalScore}/{maxScore || '—'} баллов
+              </p>
+            ) : (
+              <>
+                {hw.description && <p className="text-gray-400 text-sm mt-1">{hw.description}</p>}
+                <div className="text-sm text-gray-400 mt-1">
+                  {submittedCount}/{taskCount} задач · {totalScore}/{maxScore || '—'} баллов
+                </div>
+              </>
+            )}
           </div>
-          {!isCompleted && (
-            <div className="mt-3 h-2 bg-dark-bg rounded-full overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-primary-500 to-green-500 transition-all" style={{ width: `${tasks.length > 0 ? (submittedCount / tasks.length * 100) : 0}%` }} />
-            </div>
-          )}
+          {isExpanded ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
         </div>
+        {!isCompleted && taskCount > 0 && (
+          <div className="mt-3 h-2 bg-dark-bg rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-primary-500 to-green-500 transition-all" style={{ width: `${(submittedCount / taskCount * 100)}%` }} />
+          </div>
+        )}
+      </div>
 
-        {isExpanded && (
-          <div className="border-t border-dark-border/50 p-4 space-y-3">
-            {tasks.map(task => {
+      {isExpanded && (
+        <div className="border-t border-dark-border/50 p-4 space-y-3">
+          {tasksLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+            </div>
+          ) : tasks && tasks.length > 0 ? (
+            tasks.map(task => {
               const sub = hw.submissions?.find(s => s.task_id === task.id)
               return isCompleted ? (
                 <div key={task.id} className={`p-4 rounded-lg border ${sub?.is_correct ? 'border-green-500/30 bg-green-500/5' : (sub?.score || 0) > 0 ? 'border-amber-500/30 bg-amber-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
@@ -396,24 +378,99 @@ export default function StudentHomeworkPage() {
                 </div>
               ) : (
                 <TaskItem key={task.id} task={task} submission={sub}
-                  onSubmit={(taskId, data) => handleTaskSubmit(hw.assignment_id, taskId, data)}
-                  showLint={showLint} isOverdue={isOverdue} />
+                  onSubmit={(taskId, data) => onTaskSubmit(hw.assignment_id, taskId, data)}
+                  showLint={showLint} isOverdue={false} />
               )
-            })}
-            {hw.comments?.length > 0 && (
-              <div className="mt-4 p-4 bg-dark-bg rounded-lg border border-dark-border/50">
-                <h4 className="text-sm font-medium text-gray-400 mb-3 flex items-center gap-2"><MessageSquare className="w-4 h-4" />Комментарии</h4>
-                {hw.comments.map((c, i) => (
-                  <div key={i} className="flex items-start gap-2 mb-1">
-                    <span className="text-xs text-gray-500">Задача #{c.task_id}</span>
-                    <span className="text-sm text-primary-400">{c.author}:</span>
-                    <span className="text-sm text-gray-300">{c.text}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+            })
+          ) : (
+            <p className="text-gray-500 text-sm text-center py-4">В этом задании нет задач</p>
+          )}
+          {hw.comments?.length > 0 && (
+            <div className="mt-4 p-4 bg-dark-bg rounded-lg border border-dark-border/50">
+              <h4 className="text-sm font-medium text-gray-400 mb-3 flex items-center gap-2"><MessageSquare className="w-4 h-4" />Комментарии</h4>
+              {hw.comments.map((c, i) => (
+                <div key={i} className="flex items-start gap-2 mb-1">
+                  <span className="text-xs text-gray-500">Задача #{c.task_id}</span>
+                  <span className="text-sm text-primary-400">{c.author}:</span>
+                  <span className="text-sm text-gray-300">{c.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function StudentHomeworkPage() {
+  const queryClient = useQueryClient()
+  const user = useAuthStore((state) => state.user)
+  const showLint = user?.pep8_check_enabled ?? false
+  const [expandedIds, setExpandedIds] = useState({})
+  const [displayLimit, setDisplayLimit] = useState(20)
+  const observerTarget = useRef(null)
+
+  // Только список домашних заданий - никаких дополнительных запросов при загрузке страницы
+  const { data: homeworks, isLoading: homeworksLoading } = useQuery({
+    queryKey: ['myActiveHomeworks'],
+    queryFn: () => homeworkApi.getMyActive().then(res => res.data),
+  })
+
+  const activeHomeworks = homeworks?.filter(h => h.status !== 'completed') || []
+  const completedHomeworks = homeworks?.filter(h => h.status === 'completed') || []
+
+  const paginatedActive = activeHomeworks.slice(0, displayLimit)
+  const paginatedCompleted = completedHomeworks.slice(0, displayLimit)
+
+  const totalActive = activeHomeworks.length
+  const totalCompleted = completedHomeworks.length
+  const hasMoreActive = displayLimit < totalActive
+  const hasMoreCompleted = displayLimit < totalCompleted
+  const hasMore = hasMoreActive || hasMoreCompleted
+
+  const toggleExpanded = useCallback((id) => {
+    setExpandedIds(prev => ({ ...prev, [id]: !prev[id] }))
+  }, [])
+
+  const handleTaskSubmit = useCallback(async (assignmentId, taskId, data) => {
+    await homeworkApi.submitTask(assignmentId, {
+      task_id: taskId,
+      answers: data.answers || null,
+      code: data.code || null,
+      student_comment: data.student_comment || null,
+      file_url: data.file_url || null,
+      file_name: data.file_name || null,
+    })
+    queryClient.invalidateQueries({ queryKey: ['myActiveHomeworks'] })
+    queryClient.invalidateQueries({ queryKey: ['homework-full-tasks-v2', assignmentId] })
+  }, [queryClient])
+
+  useEffect(() => {
+    setDisplayLimit(20)
+  }, [])
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setDisplayLimit(prev => prev + 20)
+        }
+      },
+      { rootMargin: '300px' }
+    )
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore])
+
+  if (homeworksLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
       </div>
     )
   }
@@ -427,15 +484,52 @@ export default function StudentHomeworkPage() {
       {activeHomeworks.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2"><Clock className="w-5 h-5 text-yellow-400" />Активные</h2>
-          {activeHomeworks.map(hw => renderHomework(hw, false))}
+          {paginatedActive.map(hw => (
+            <HomeworkCard
+              key={hw.id}
+              hw={hw}
+              isCompleted={false}
+              isExpanded={expandedIds[hw.id]}
+              onToggle={toggleExpanded}
+              onTaskSubmit={handleTaskSubmit}
+              showLint={showLint}
+              user={user}
+            />
+          ))}
         </div>
       )}
       {completedHomeworks.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2"><CheckCircle className="w-5 h-5 text-green-400" />Выполненные</h2>
-          {completedHomeworks.map(hw => renderHomework(hw, true))}
+          {paginatedCompleted.map(hw => (
+            <HomeworkCard
+              key={hw.id}
+              hw={hw}
+              isCompleted={true}
+              isExpanded={expandedIds[hw.id]}
+              onToggle={toggleExpanded}
+              onTaskSubmit={handleTaskSubmit}
+              showLint={showLint}
+              user={user}
+            />
+          ))}
         </div>
       )}
+
+      {/* Bottom sentinel and loading indicator */}
+      <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+        {hasMore ? (
+          <button
+            type="button"
+            onClick={() => setDisplayLimit(prev => prev + 20)}
+            className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+          >
+            Загрузить ещё
+          </button>
+        ) : (activeHomeworks.length + completedHomeworks.length) > 0 ? (
+          <span className="text-gray-500 text-sm">Все домашние задания загружены</span>
+        ) : null}
+      </div>
     </div>
   )
 }

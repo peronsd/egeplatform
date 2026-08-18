@@ -3,7 +3,7 @@ API для работы с заданиями
 """
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,7 @@ router = APIRouter()
 @router.get("/", response_model=List[TaskSchema])
 async def get_tasks(
     skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=100),
     number: Optional[int] = Query(None, ge=1, le=27),
     topic: Optional[str] = None,
     difficulty: Optional[TaskDifficulty] = None,
@@ -69,7 +69,7 @@ async def get_tasks(
     else:
         query = query.where(Task.is_public == True)
 
-    query = query.offset(skip).limit(limit).order_by(Task.number, Task.id)
+    query = query.offset(skip).limit(limit).order_by(Task.created_at.desc(), Task.id.desc())
 
     result = await db.execute(query)
     tasks = result.scalars().all()
@@ -84,6 +84,43 @@ async def get_tasks(
             pass
 
     return tasks_list
+
+
+@router.get("/count")
+async def get_tasks_count(
+    number: Optional[int] = Query(None, ge=1, le=27),
+    topic: Optional[str] = None,
+    difficulty: Optional[TaskDifficulty] = None,
+    author_id: Optional[int] = None,
+    is_public: Optional[bool] = None,
+    parent_id: Optional[int] = Query(None, description="ID родителя (только дочерние)"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Получить общее количество заданий с учетом фильтров"""
+    query = select(func.count(Task.id))
+    if number:
+        number_filter = [number]
+        if number in [19, 20, 21]:
+            number_filter = [19, 20, 21]
+        query = query.where(Task.number.in_(number_filter))
+    if topic:
+        query = query.where(Task.topic == topic)
+    if difficulty:
+        query = query.where(Task.difficulty == difficulty)
+    if author_id:
+        query = query.where(Task.author_id == author_id)
+    if parent_id is not None:
+        query = query.where(Task.parent_id == parent_id)
+    else:
+        query = query.where(Task.parent_id.is_(None))
+    if is_public is not None:
+        query = query.where(Task.is_public == is_public)
+    else:
+        query = query.where(Task.is_public == True)
+
+    total = await db.scalar(query)
+    return {"total": total or 0}
 
 
 @router.get("/{task_id}", response_model=TaskSchema)

@@ -529,11 +529,6 @@ async def submit_homework_task(
     if request.task_id not in homework.task_ids:
         raise HTTPException(status_code=400, detail="Task not in this homework")
 
-    # Проверяем дедлайн домашки (индивидуальный дедлайн приоритетнее общего)
-    effective_deadline = assignment.custom_deadline or homework.deadline
-    if effective_deadline and is_deadline_overdue(effective_deadline):
-        raise HTTPException(status_code=403, detail="Дедлайн домашнего задания истёк")
-
     # Проверяем нет ли уже решения
     existing_result = await db.execute(
         select(HomeworkSubmission).where(

@@ -548,6 +548,7 @@ export default function TeacherLessonsPage() {
   const [showForm, setShowForm] = useState(false)
   const [detailLessonId, setDetailLessonId] = useState(null)
   const [filter, setFilter] = useState('all')
+  const [studentFilter, setStudentFilter] = useState('all')
   const [confirmDeleteLesson, setConfirmDeleteLesson] = useState(null)
 
   const { data: lessons, isLoading } = useQuery({
@@ -555,16 +556,60 @@ export default function TeacherLessonsPage() {
     queryFn: () => lessonsApi.getAll().then(res => res.data),
   })
 
+  const { data: dashboard } = useQuery({
+    queryKey: ['teacherDashboard'],
+    queryFn: () => statisticsApi.getTeacherDashboard().then(res => res.data),
+  })
+  const students = dashboard?.students || []
+
   const deleteMutation = useMutation({
     mutationFn: (id) => lessonsApi.delete(id),
     onSuccess: () => { queryClient.invalidateQueries(['teacherLessons']); toast.success('Занятие удалено'); setDetailLessonId(null) },
   })
 
   const filteredLessons = useMemo(() => {
-    if (!lessons) return []
-    if (filter === 'all') return lessons
-    return lessons.filter(l => l.status === filter)
-  }, [lessons, filter])
+    let result = lessons || []
+    if (filter !== 'all') {
+      result = result.filter(l => l.status === filter)
+    }
+    if (studentFilter !== 'all') {
+      result = result.filter(l => l.students?.some(s => s.id === studentFilter))
+    }
+    return result
+  }, [lessons, filter, studentFilter])
+
+  const hasStudentComments = (lesson) => {
+    return lesson.notes?.some(n => n.author_role === 'student') || false
+  }
+
+  const [displayLimit, setDisplayLimit] = useState(20)
+  const observerTarget = useRef(null)
+
+  const visibleLessons = filteredLessons.slice(0, displayLimit)
+
+  const totalLessons = filteredLessons.length
+  const hasMore = displayLimit < totalLessons
+
+  useEffect(() => {
+    setDisplayLimit(20)
+  }, [filter])
+
+  useEffect(() => {
+    const target = observerTarget.current
+    if (!target) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setDisplayLimit(prev => prev + 20)
+        }
+      },
+      { rootMargin: '300px' }
+    )
+
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore])
 
   if (isLoading) return <div className="flex items-center justify-center min-h-[60vh]"><div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" /></div>
 
@@ -582,12 +627,21 @@ export default function TeacherLessonsPage() {
 
       {showForm && <LessonForm initialData={null} onClose={() => setShowForm(false)} />}
 
-      <div className="flex gap-1 bg-dark-bg rounded-lg p-1 w-fit">
+      <div className="flex gap-2 items-center">
         {[{ key: 'all', label: 'Все' }, { key: 'upcoming', label: 'Предстоящие', icon: Clock }, { key: 'past', label: 'Прошедшие', icon: CheckCircle }].map(item => (
           <button key={item.key} onClick={() => setFilter(item.key)} className={`flex items-center gap-1 px-3 py-1 rounded text-xs transition-colors ${filter === item.key ? 'bg-primary-500/20 text-primary-400' : 'text-gray-400 hover:text-white'}`}>
             {item.icon && <item.icon className="w-3 h-3" />} {item.label}
           </button>
         ))}
+      </div>
+      <div className="flex items-center gap-1">
+        <span className="text-xs text-gray-500">Ученик:</span>
+        <select value={studentFilter} onChange={(e) => setStudentFilter(e.target.value)} className="bg-dark-bg border border-dark-border rounded-lg px-3 py-1.5 text-white text-xs focus:outline-none focus:border-primary-500">
+          <option value="all">Все ученики</option>
+          {students.map(s => (
+            <option key={s.id} value={s.id}>{s.full_name}</option>
+          ))}
+        </select>
       </div>
 
       {filteredLessons.length === 0 ? (
@@ -597,7 +651,7 @@ export default function TeacherLessonsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredLessons.map(lesson => {
+          {visibleLessons.map(lesson => {
             const isDetail = detailLessonId === lesson.id
             const dayInfo = getDayOfWeek(lesson.scheduled_at)
             return (
@@ -624,6 +678,11 @@ export default function TeacherLessonsPage() {
                         </span>
                       </span>
                       <span className="flex items-center gap-1"><StickyNote className="w-3 h-3" /> {lesson.notes?.length || 0}</span>
+                      {hasStudentComments(lesson) && (
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 bg-green-400 rounded-full" title="Есть комментарий от ученика" />
+                        </span>
+                      )}
                       <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" /> {lesson.attachments?.length || 0}</span>
                     </div>
                   </div>
@@ -638,6 +697,21 @@ export default function TeacherLessonsPage() {
               </div>
             )
           })}
+
+          {/* Bottom sentinel and loading indicator */}
+          <div ref={observerTarget} className="text-center py-6 min-h-[50px] flex items-center justify-center">
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={() => setDisplayLimit(prev => prev + 20)}
+                className="text-sm text-primary-400 hover:text-primary-300 transition-colors py-2 px-4 rounded-lg bg-dark-surface hover:bg-dark-hover"
+              >
+                Загрузить ещё
+              </button>
+            ) : totalLessons > 0 ? (
+              <span className="text-gray-500 text-sm">Все занятия загружены</span>
+            ) : null}
+          </div>
         </div>
       )}
 
