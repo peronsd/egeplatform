@@ -72,7 +72,7 @@ function Header() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon
               const active = isActive(item.path)
@@ -112,7 +112,7 @@ function Header() {
             {/* Logout Button */}
             <button
               onClick={handleLogout}
-              className="hidden md:flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-all duration-200"
+              className="hidden lg:flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-all duration-200"
             >
               <LogOut className="w-4 h-4" />
               <span>Выйти</span>
@@ -121,7 +121,7 @@ function Header() {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-gray-400 hover:text-white hover:bg-dark-bg/50 rounded-lg transition-colors"
+              className="lg:hidden p-2 text-gray-400 hover:text-white hover:bg-dark-bg/50 rounded-lg transition-colors"
             >
               {mobileMenuOpen ? (
                 <X className="w-6 h-6" />
@@ -134,7 +134,7 @@ function Header() {
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-dark-border animate-fadeIn">
+          <div className="lg:hidden py-4 border-t border-dark-border animate-fadeIn">
             {/* User Info Mobile */}
             <div className="flex items-center gap-3 px-3 py-3 mb-4 bg-dark-bg/50 rounded-lg border border-dark-border">
               <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center">

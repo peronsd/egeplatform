@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { statisticsApi, tasksApi, homeworkApi, accessCodesApi, submissionsApi, whiteboardApi, reportsApi, checklistApi, downloadBlob } from '../api/api'
+import { statisticsApi, tasksApi, homeworkApi, accessCodesApi, submissionsApi, whiteboardApi, reportsApi, checklistApi, variantsApi, downloadBlob } from '../api/api'
 import { useAuthStore } from '../store/useStore'
 import {
   BookOpen, FileText, ClipboardList, TrendingUp,
@@ -68,14 +68,19 @@ function StudentHome() {
     queryFn: () => statisticsApi.getMyStats().then(res => res.data),
   })
 
-  const { data: tasks } = useQuery({
-    queryKey: ['tasks'],
-    queryFn: () => tasksApi.getTasks().then(res => res.data),
+  const { data: countData } = useQuery({
+    queryKey: ['tasksCount'],
+    queryFn: () => tasksApi.getTasksCount().then(res => res.data.total),
   })
 
   const { data: homeworks } = useQuery({
     queryKey: ['myActiveHomeworks'],
     queryFn: () => homeworkApi.getMyActive().then(res => res.data),
+  })
+
+  const { data: assignedVariants } = useQuery({
+    queryKey: ['myAssignedVariantsHome'],
+    queryFn: () => variantsApi.getMyAssigned().then(res => res.data),
   })
 
   const { data: mySubmissions } = useQuery({
@@ -88,7 +93,7 @@ function StudentHome() {
     queryFn: () => whiteboardApi.getMyLink().then(res => res.data),
   })
 
-  const totalTasks = tasks?.length || 0
+  const totalTasks = countData ?? 0
 
   // Считаем уникальные решённые задания (из банка + из домашек)
   const solvedFromBank = new Set(mySubmissions?.filter(s => s.is_correct)?.map(s => s.task_id) || [])
@@ -127,8 +132,7 @@ function StudentHome() {
   let hwTotalScore = 0, hwMaxScore = 0
   completedHw.forEach(hw => {
     hw.submissions?.forEach(s => { hwTotalScore += s.score || 0 })
-    const hwTasks = tasks?.filter(t => hw.task_ids?.includes(t.id)) || []
-    hwMaxScore += hwTasks.reduce((sum, t) => sum + (t.max_score || 1), 0)
+    hwMaxScore += (hw.task_ids || []).length
   })
   const hwSuccessRate = hwMaxScore > 0 ? Math.round(hwTotalScore / hwMaxScore * 100) : 0
 
@@ -282,7 +286,9 @@ function StudentHome() {
         <button onClick={() => navigate('/variants')} className="card hover:border-primary-600 transition-colors text-left">
           <FileText className="w-8 h-8 text-primary-500 mb-2" />
           <h3 className="font-semibold">Варианты</h3>
-          <p className="text-sm text-gray-400">{stats?.total_variants_completed || 0} пройдено</p>
+          <p className="text-sm text-gray-400">
+            {assignedVariants?.filter(v => !v.is_completed).length || 0} активных
+          </p>
         </button>
         <button onClick={() => navigate('/homework')} className="card hover:border-primary-600 transition-colors text-left">
           <ClipboardList className="w-8 h-8 text-primary-500 mb-2" />
@@ -886,7 +892,7 @@ function TeacherHome() {
         <div className="card">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
             <h2 className="font-semibold">Чек-лист заданий</h2>
-            <div className="flex items-center gap-4 text-xs text-gray-400">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-400">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-green-500/20 border border-green-500/50 inline-block" /> Прошли полностью
               </span>
@@ -897,21 +903,21 @@ function TeacherHome() {
                 <span className="w-3 h-3 rounded bg-dark-bg border border-dark-border inline-block" /> Не отмечено
               </span>
               <span className="flex items-center gap-1.5">
-                <Pencil className="w-3 h-3 text-primary-400" /> комментарий
+                <Pencil className="w-3 h-3 text-primary-400 shrink-0" /> комментарий
               </span>
             </div>
           </div>
           <p className="text-xs text-gray-500 mb-3">Клик по ячейке — переключить статус. Карандаш — комментарий к ячейке.</p>
           <div className="overflow-auto max-h-[480px] rounded-lg border border-dark-border">
-            <table className="w-full text-sm border-collapse min-w-[720px]">
+            <table className="w-full text-sm border-collapse">
               <thead>
                 <tr>
-                  <th className="sticky left-0 z-10 bg-dark-surface px-3 py-2 text-left text-xs text-gray-400 border-b border-dark-border">
-                    Задание
+                  <th className="sticky left-0 z-10 bg-dark-surface px-2 py-2 text-center text-xs text-gray-400 border-b border-dark-border w-12 sm:w-16 min-w-[48px] max-w-[60px]">
+                    №
                   </th>
                   {students.map(s => (
-                    <th key={s.id} className="px-1 py-2 text-center border-b border-dark-border min-w-[130px]" title={s.full_name}>
-                      <div className="text-xs text-gray-400 truncate max-w-[130px] mx-auto">{s.full_name}</div>
+                    <th key={s.id} className="px-1 py-2 text-center border-b border-dark-border" title={s.full_name}>
+                      <div className="text-xs text-gray-400 truncate max-w-[180px] mx-auto">{s.full_name}</div>
                     </th>
                   ))}
                 </tr>
@@ -920,7 +926,7 @@ function TeacherHome() {
                 {CHECKLIST_TASKS.map(task => {
                   return (
                     <tr key={task}>
-                      <td className="sticky left-0 z-10 bg-dark-surface px-3 py-1.5 border-b border-dark-border/50 text-gray-300">
+                      <td className="sticky left-0 z-10 bg-dark-surface px-2 py-1.5 border-b border-dark-border/50 text-gray-300 text-center font-mono text-xs w-12 sm:w-16 min-w-[48px] max-w-[60px]">
                         {task}
                       </td>
                       {students.map(s => {
@@ -932,7 +938,7 @@ function TeacherHome() {
                               title={cell?.status === 'done' ? 'Прошли полностью. Клик: ещё проходим'
                                 : cell?.status === 'in_progress' ? 'Ещё проходим. Клик: снять отметку'
                                 : 'Не отмечено. Клик: прошли полностью'}
-                              className={`w-full min-w-[120px] px-2 py-1.5 rounded-md border text-left transition-colors cursor-pointer ${
+                              className={`w-full px-2 py-1.5 rounded-md border text-left transition-colors cursor-pointer ${
                                 cell?.status === 'done' ? 'bg-green-500/15 border-green-500/40 hover:bg-green-500/25'
                                 : cell?.status === 'in_progress' ? 'bg-yellow-500/15 border-yellow-500/40 hover:bg-yellow-500/25'
                                 : 'bg-dark-bg border-dark-border hover:border-primary-500'
@@ -1010,7 +1016,7 @@ function TeacherHome() {
 
       {/* Модалка комментария к ячейке чек-листа */}
       {commentEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setCommentEdit(null)}>
+        <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/60" onClick={() => setCommentEdit(null)}>
           <div className="card max-w-md w-full space-y-3" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-semibold">
               Задание {commentEdit.taskNumber}

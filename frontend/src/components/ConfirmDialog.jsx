@@ -6,7 +6,7 @@ import { AlertTriangle, X } from 'lucide-react'
  */
 export default function ConfirmDialog({ title, message, confirmText = 'Удалить', danger = true, onConfirm, onClose }) {
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 !mt-0 bg-black/60 flex items-center justify-center z-[100] p-4" onClick={onClose}>
       <div className="card border-red-500/30 w-full max-w-md !p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">

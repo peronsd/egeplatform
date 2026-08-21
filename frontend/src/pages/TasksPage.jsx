@@ -68,7 +68,7 @@ function TaskModal({ task, lastSubmission, onClose }) {
   if (!task) return null
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-2 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 !mt-0 bg-black/70 flex items-center justify-center z-[100] p-2 sm:p-4" onClick={onClose}>
       <div className="bg-dark-surface rounded-2xl max-w-5xl w-full h-[95vh] sm:h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between p-3 sm:p-4 border-b border-dark-border/50 flex-shrink-0">

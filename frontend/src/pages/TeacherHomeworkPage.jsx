@@ -300,7 +300,7 @@ function SubmissionsModal({ homeworkId, onClose }) {
 
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="fixed inset-0 !mt-0 bg-black/50 flex items-center justify-center z-[100]">
         <div className="bg-dark-surface rounded-xl p-8">
           <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
         </div>
@@ -309,7 +309,7 @@ function SubmissionsModal({ homeworkId, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 !mt-0 bg-black/50 flex items-center justify-center z-[100] p-4">
       <div className="bg-dark-surface rounded-xl max-w-4xl w-full max-h-[80vh] overflow-hidden">
         <div className="p-4 border-b border-dark-border flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white">Решения учеников</h3>
@@ -797,88 +797,101 @@ export default function TeacherHomeworkPage() {
                     return (
                       <div key={a.assignment_id} className="card">
                         {/* Основная строка */}
-                        <div className="flex items-center gap-3 cursor-pointer"
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 cursor-pointer"
                           onClick={() => {
                             if (isExpanded) { setExpandedId(null); setDetailHomeworkId(null) }
                             else { setExpandedId(a.assignment_id); setDetailHomeworkId(a.homework_id) }
                           }}>
-                          {/* Ученик */}
-                          <div className="w-8 h-8 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                            {a.student?.full_name?.[0] || '?'}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-white font-medium text-sm truncate">{a.student?.full_name}</span>
-                              <span className="text-gray-500 text-xs">#{a.student?.id}</span>
+                          <div className="flex items-center gap-3 w-full sm:w-auto flex-1 min-w-0">
+                            {/* Ученик */}
+                            <div className="w-8 h-8 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                              {a.student?.full_name?.[0] || '?'}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-gray-400 text-xs">{a.homework_title}</span>
-                              <span className="text-gray-600 text-xs">· {formatDateTime(a.assigned_at)}</span>
-                            </div>
-                          </div>
-
-                          {/* Статус */}
-                          <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusColor}`}>
-                            {statusText}
-                          </span>
-
-                          {/* Прогресс */}
-                          <div className="text-right flex-shrink-0 w-20">
-                            <div className="text-sm font-medium text-white">
-                              {a.total_score}/{a.max_score}
-                            </div>
-                            <div className="text-xs text-gray-500">
-                              {a.submitted_count}/{a.task_count} задач
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-white font-medium text-sm truncate">{a.student?.full_name}</span>
+                                <span className="text-gray-500 text-xs">#{a.student?.id}</span>
+                              </div>
+                              <div className="text-white font-medium text-sm break-words mt-0.5">
+                                {a.homework_title}
+                              </div>
+                              <div className="text-gray-500 text-[11px]">
+                                {formatDateTime(a.assigned_at)}
+                              </div>
                             </div>
                           </div>
 
-                          {/* Дедлайн */}
-                          {a.deadline && (
-                            <div className="flex items-center gap-1 flex-shrink-0 hidden sm:block">
-                              {a.is_overdue ? (
-                                <span className="text-xs text-red-400 font-medium">Просрочено {new Date(a.deadline).toLocaleDateString('ru-RU')} {new Date(a.deadline).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})} МСК</span>
-                              ) : (
-                                <span className="text-xs text-yellow-400">
-                                  до {new Date(a.deadline).toLocaleDateString('ru-RU')} МСК
-                                </span>
-                              )}
-                              {a.status !== 'completed' && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    setExtendingDeadline({
-                                      assignmentId: a.assignment_id,
-                                      homeworkId: a.homework_id,
-                                      currentDeadline: a.deadline
-                                    })
-                                    setNewDeadline(a.deadline || '')
-                                  }}
-                                  className="text-xs text-primary-400 hover:text-primary-300 ml-1"
-                                >
-                                  Продлить
-                                </button>
-                              )}
-                            </div>
-                          )}
-                          {!a.deadline && a.status !== 'completed' && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setExtendingDeadline({
-                                  assignmentId: a.assignment_id,
-                                  homeworkId: a.homework_id,
-                                  currentDeadline: null
-                                })
-                                setNewDeadline('')
-                              }}
-                              className="text-xs text-gray-500 hover:text-primary-400 flex-shrink-0 hidden sm:block"
-                            >
-                              Установить дедлайн
-                            </button>
-                          )}
+                          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/50">
+                            {/* Статус */}
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusColor}`}>
+                              {statusText}
+                            </span>
 
-                          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
+                            {/* Прогресс */}
+                            <div className="text-right flex-shrink-0">
+                              <div className="text-sm font-medium text-white">
+                                {a.total_score}/{a.max_score}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {a.submitted_count}/{a.task_count} задач
+                              </div>
+                            </div>
+
+                            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
+                          </div>
                         </div>
+
+                        {/* Дедлайн и управление им (доступно на любых экранах) */}
+                        {(a.deadline || a.status !== 'completed') && (
+                          <div className="mt-2 pt-2 border-t border-dark-border/40 flex items-center justify-between text-xs">
+                            {a.deadline ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {a.is_overdue ? (
+                                  <span className="text-red-400 font-medium">Просрочено {new Date(a.deadline).toLocaleDateString('ru-RU')} {new Date(a.deadline).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})} МСК</span>
+                                ) : (
+                                  <span className="text-yellow-400">
+                                    до {new Date(a.deadline).toLocaleDateString('ru-RU')} МСК
+                                  </span>
+                                )}
+                                {a.status !== 'completed' && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setExtendingDeadline({
+                                        assignmentId: a.assignment_id,
+                                        homeworkId: a.homework_id,
+                                        currentDeadline: a.deadline
+                                      })
+                                      setNewDeadline(a.deadline || '')
+                                    }}
+                                    className="text-primary-400 hover:text-primary-300 ml-1 underline"
+                                  >
+                                    Продлить
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-gray-500">Дедлайн не установлен</span>
+                            )}
+
+                            {!a.deadline && a.status !== 'completed' && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setExtendingDeadline({
+                                    assignmentId: a.assignment_id,
+                                    homeworkId: a.homework_id,
+                                    currentDeadline: null
+                                  })
+                                  setNewDeadline('')
+                                }}
+                                className="text-primary-400 hover:text-primary-300 underline ml-auto"
+                              >
+                                Установить дедлайн
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Развёрнутые детали */}
                         {isExpanded && (
@@ -958,7 +971,7 @@ export default function TeacherHomeworkPage() {
 
       {/* Модалка продления дедлайна */}
       {extendingDeadline && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setExtendingDeadline(null)}>
+        <div className="fixed inset-0 !mt-0 bg-black/60 flex items-center justify-center z-[100] p-4" onClick={() => setExtendingDeadline(null)}>
           <div className="bg-dark-surface rounded-xl p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-white mb-4">Продлить дедлайн</h3>
             <DateTimeInput

@@ -19,19 +19,37 @@ router = APIRouter()
 ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
 ALLOWED_DOCUMENT_TYPES = {
     'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel.sheet.macroEnabled.12',
+    'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.oasis.opendocument.text',
+    'application/vnd.oasis.opendocument.spreadsheet',
+    'application/vnd.oasis.opendocument.presentation',
+    'application/vnd.oasis.opendocument.graphics',
     'text/csv',
+    'application/csv',
     'text/plain',
+    'application/rtf',
+    'text/rtf',
     'application/zip',
     'application/x-rar-compressed',
+    'application/x-7z-compressed',
     'application/octet-stream',
 }
 ALLOWED_FILE_TYPES = ALLOWED_IMAGE_TYPES | ALLOWED_DOCUMENT_TYPES
 
 # Разрешённые расширения файлов (дополнительная проверка к content_type)
 ALLOWED_IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
-ALLOWED_DOCUMENT_EXTS = {'.pdf', '.xls', '.xlsx', '.csv', '.txt', '.zip', '.rar'}
+ALLOWED_DOCUMENT_EXTS = {
+    '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.xlsm', '.xlsb',
+    '.ppt', '.pptx', '.odt', '.ods', '.odp', '.odg',
+    '.csv', '.txt', '.rtf', '.zip', '.rar', '.7z'
+}
 
 # Сигнатуры файлов (magic bytes) — защита от подмены content_type (например, SVG под видом PNG)
 _PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
@@ -41,10 +59,22 @@ _GIF_MAGIC = (b'GIF87a', b'GIF89a')
 # Маппинг расширения документа → обязательная сигнатура (None = не проверяем)
 _DOC_MAGIC = {
     '.pdf': (b'%PDF-',),
+    '.doc': (b'\xd0\xcf\x11\xe0',),
+    '.docx': (b'PK\x03\x04', b'PK\x05\x06'),
     '.xls': (b'PK\x03\x04', b'PK\x05\x06', b'\xd0\xcf\x11\xe0'),
     '.xlsx': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.xlsm': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.xlsb': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.ppt': (b'\xd0\xcf\x11\xe0',),
+    '.pptx': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.odt': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.ods': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.odp': (b'PK\x03\x04', b'PK\x05\x06'),
+    '.odg': (b'PK\x03\x04', b'PK\x05\x06'),
     '.zip': (b'PK\x03\x04', b'PK\x05\x06'),
     '.rar': (b'Rar!\x1a\x07',),
+    '.7z': (b'7z\xbc\xaf\x27\x1c',),
+    '.rtf': (b'{\\rtf',),
     '.csv': None,
     '.txt': None,
 }

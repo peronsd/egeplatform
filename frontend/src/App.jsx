@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react'
 import { useAuthStore } from './store/useStore'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import PythonInterpreterButton from './components/PythonInterpreter/PythonInterpreterButton'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const VariantsPage = lazy(() => import('./pages/VariantsPage'))
@@ -42,35 +43,38 @@ function ProtectedRoute({ children }) {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/teacher/login" element={<Suspense fallback={<PageLoader />}><TeacherLoginPage /></Suspense>} />
-      <Route path="/teacher/register" element={<Suspense fallback={<PageLoader />}><TeacherRegisterPage /></Suspense>} />
+    <>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/teacher/login" element={<Suspense fallback={<PageLoader />}><TeacherLoginPage /></Suspense>} />
+        <Route path="/teacher/register" element={<Suspense fallback={<PageLoader />}><TeacherRegisterPage /></Suspense>} />
 
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <Layout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Suspense fallback={<PageLoader />}><HomePage /></Suspense>} />
-        <Route path="variants" element={<Suspense fallback={<PageLoader />}><VariantsPage /></Suspense>} />
-        <Route path="attempt/:attemptId" element={<Suspense fallback={<PageLoader />}><AttemptPage /></Suspense>} />
-        <Route path="tasks" element={<Suspense fallback={<PageLoader />}><TasksPage /></Suspense>} />
-        <Route path="settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
-        <Route path="teacher/manage" element={<Suspense fallback={<PageLoader />}><TeacherManagePage /></Suspense>} />
-        <Route path="teacher/homework" element={<Suspense fallback={<PageLoader />}><TeacherHomeworkPage /></Suspense>} />
-        <Route path="teacher/variants" element={<Suspense fallback={<PageLoader />}><TeacherVariantPage /></Suspense>} />
-        <Route path="notes" element={<Suspense fallback={<PageLoader />}><NotesPage /></Suspense>} />
-        <Route path="homework" element={<Suspense fallback={<PageLoader />}><StudentHomeworkPage /></Suspense>} />
-        <Route path="lessons" element={<Suspense fallback={<PageLoader />}><StudentLessonsPage /></Suspense>} />
-        <Route path="teacher/lessons" element={<Suspense fallback={<PageLoader />}><TeacherLessonsPage /></Suspense>} />
-      </Route>
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <Layout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Suspense fallback={<PageLoader />}><HomePage /></Suspense>} />
+          <Route path="variants" element={<Suspense fallback={<PageLoader />}><VariantsPage /></Suspense>} />
+          <Route path="attempt/:attemptId" element={<Suspense fallback={<PageLoader />}><AttemptPage /></Suspense>} />
+          <Route path="tasks" element={<Suspense fallback={<PageLoader />}><TasksPage /></Suspense>} />
+          <Route path="settings" element={<Suspense fallback={<PageLoader />}><SettingsPage /></Suspense>} />
+          <Route path="teacher/manage" element={<Suspense fallback={<PageLoader />}><TeacherManagePage /></Suspense>} />
+          <Route path="teacher/homework" element={<Suspense fallback={<PageLoader />}><TeacherHomeworkPage /></Suspense>} />
+          <Route path="teacher/variants" element={<Suspense fallback={<PageLoader />}><TeacherVariantPage /></Suspense>} />
+          <Route path="notes" element={<Suspense fallback={<PageLoader />}><NotesPage /></Suspense>} />
+          <Route path="homework" element={<Suspense fallback={<PageLoader />}><StudentHomeworkPage /></Suspense>} />
+          <Route path="lessons" element={<Suspense fallback={<PageLoader />}><StudentLessonsPage /></Suspense>} />
+          <Route path="teacher/lessons" element={<Suspense fallback={<PageLoader />}><TeacherLessonsPage /></Suspense>} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <PythonInterpreterButton />
+    </>
   )
 }
 

@@ -140,78 +140,81 @@ export default function StudentLessonsPage() {
         <div className="space-y-4">
           {paginatedLessons.map(lesson => {
             const isExpanded = expandedId === lesson.id
+            const dayInfo = getDayOfWeek(lesson.scheduled_at)
             return (
               <div
                 key={lesson.id}
-                className={`bg-dark-surface rounded-xl border overflow-hidden transition-all ${
-                  lesson.status === 'past' ? 'border-gray-500/20' : 'border-dark-border/50'
+                className={`bg-dark-surface rounded-2xl border transition-all ${
+                  lesson.status === 'past' ? 'border-gray-500/20' : 'border-dark-border/60 hover:border-primary-500/30 shadow-sm'
                 }`}
               >
                 {/* Заголовок */}
                 <div
-                  className="p-4 cursor-pointer hover:bg-dark-bg/30 transition-colors"
+                  className="p-4 sm:p-5 cursor-pointer hover:bg-dark-bg/20 transition-colors"
                   onClick={() => setExpandedId(isExpanded ? null : lesson.id)}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-start gap-4">
                     {/* Дата-бейдж */}
-                    <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center flex-shrink-0 ${
+                    <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center flex-shrink-0 shadow-inner ${
                       lesson.status === 'past'
-                        ? 'bg-gray-500/20'
-                        : 'bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30'
+                        ? 'bg-gray-500/10 border border-gray-500/20 text-gray-400'
+                        : 'bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30 text-primary-400'
                     }`}>
-                      <span className="text-[10px] text-gray-400 leading-none">{getDayOfWeek(lesson.scheduled_at).short}</span>
-                      <span className={`text-lg font-bold leading-tight ${lesson.status === 'past' ? 'text-gray-400' : 'text-primary-400'}`}>
+                      <span className="text-[10px] uppercase font-semibold text-gray-400 leading-none">{dayInfo.short}</span>
+                      <span className="text-xl font-bold leading-tight my-0.5">
                         {new Date(lesson.scheduled_at).getDate()}
                       </span>
-                      <span className="text-[10px] text-gray-400 leading-none">{new Date(lesson.scheduled_at).toLocaleDateString('ru-RU', { month: 'short' })}</span>
+                      <span className="text-[10px] uppercase text-gray-400 leading-none">{new Date(lesson.scheduled_at).toLocaleDateString('ru-RU', { month: 'short' })}</span>
                     </div>
 
                     {/* Инфо */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-white font-semibold truncate">{lesson.title}</h3>
-                        <span className={`px-1.5 py-0.5 text-xs rounded ${
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <h3 className="text-white font-semibold text-base sm:text-lg break-words">{lesson.title}</h3>
+                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
                           lesson.status === 'past'
-                            ? 'bg-gray-500/20 text-gray-400'
-                            : 'bg-green-500/20 text-green-400'
+                            ? 'bg-gray-500/10 text-gray-400 border border-gray-500/20'
+                            : 'bg-green-500/10 text-green-400 border border-green-500/20'
                         }`}>
                           {lesson.status === 'past' ? 'Прошедшее' : 'Предстоящее'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-gray-400 mt-1">
-                        <span>{new Date(lesson.scheduled_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} МСК</span>
-                        <span>{getDayOfWeek(lesson.scheduled_at).full}</span>
-                        <span>Преподаватель: {lesson.teacher_name}</span>
-                        <span className="flex items-center gap-1">
-                          <StickyNote className="w-3 h-3" />
-                          {lesson.notes?.length || 0} заметок
+                      
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-300 mt-2">
+                        <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                          <Clock className="w-3.5 h-3.5 text-primary-400" />
+                          {new Date(lesson.scheduled_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} МСК ({dayInfo.full})
                         </span>
-                        {hasTeacherComments(lesson) && (
-                          <span className="flex items-center gap-1">
-                            <span className="w-2 h-2 bg-primary-400 rounded-full" title="Есть комментарий от преподавателя" />
-                          </span>
-                        )}
-                        {hasOtherStudentComments(lesson) && (
-                          <span className="flex items-center gap-1">
-                            <span className="w-2 h-2 bg-green-400 rounded-full" title="Есть комментарий от другого ученика" />
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40 truncate max-w-xs">
+                          <Users className="w-3.5 h-3.5 text-primary-400" />
+                          Преподаватель: {lesson.teacher_name}
+                        </span>
+                        <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                          <StickyNote className="w-3.5 h-3.5 text-primary-400" />
+                          {lesson.notes?.length || 0} заметок
+                          {hasTeacherComments(lesson) && <span className="w-2 h-2 bg-primary-400 rounded-full ml-0.5" title="Есть комментарий от преподавателя" />}
+                          {hasOtherStudentComments(lesson) && <span className="w-2 h-2 bg-green-400 rounded-full ml-0.5" title="Есть комментарий от ученика" />}
+                        </span>
                         {lesson.attachments?.length > 0 && (
-                          <span className="flex items-center gap-1">
-                            <Paperclip className="w-3 h-3" />
-                            {lesson.attachments?.length} файлов
+                          <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                            <Paperclip className="w-3.5 h-3.5 text-primary-400" />
+                            {lesson.attachments.length} файлов
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
+                    <div className="flex items-center self-center pl-2">
+                      <div className={`w-8 h-8 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-gray-400 transition-transform ${isExpanded ? 'rotate-180 bg-primary-500/20 text-primary-400 border-primary-500/30' : ''}`}>
+                        <ChevronDown className="w-4 h-4" />
+                      </div>
+                    </div>
                   </div>
                 </div>
 
                 {/* Развёрнутые детали */}
                 {isExpanded && (
-                  <div className="border-t border-dark-border/50 p-4 space-y-4">
+                  <div className="border-t border-dark-border/60 p-4 sm:p-5 space-y-4 bg-dark-bg/20">
                     {/* Дата и время */}
                     <div className="p-3 bg-dark-bg rounded-lg">
                       <p className="text-gray-500 text-xs">Дата и время</p>

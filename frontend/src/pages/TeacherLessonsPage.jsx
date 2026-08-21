@@ -650,50 +650,58 @@ export default function TeacherLessonsPage() {
           <p className="text-gray-400">{filter === 'all' ? 'Пока нет занятий' : `Нет ${filter === 'upcoming' ? 'предстоящих' : 'прошедших'} занятий`}</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {visibleLessons.map(lesson => {
             const isDetail = detailLessonId === lesson.id
             const dayInfo = getDayOfWeek(lesson.scheduled_at)
             return (
-              <div key={lesson.id} className={`card transition-all ${isDetail ? 'border-primary-500/50' : ''}`}>
-                <div className="flex items-center gap-3">
-                  <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center flex-shrink-0 ${lesson.status === 'past' ? 'bg-gray-500/20' : 'bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30'}`}>
-                    <span className="text-[10px] text-gray-400 leading-none">{dayInfo.short}</span>
-                    <span className={`text-lg font-bold leading-tight ${lesson.status === 'past' ? 'text-gray-400' : 'text-primary-400'}`}>{new Date(lesson.scheduled_at).getDate()}</span>
-                    <span className="text-[10px] text-gray-400 leading-none">{new Date(lesson.scheduled_at).toLocaleDateString('ru-RU', { month: 'short' })}</span>
+              <div key={lesson.id} className={`bg-dark-surface rounded-2xl border transition-all ${isDetail ? 'border-primary-500/50 shadow-md' : 'border-dark-border/60 hover:border-primary-500/30'}`}>
+                <div className="p-4 sm:p-5 flex items-start gap-4 cursor-pointer" onClick={() => setDetailLessonId(isDetail ? null : lesson.id)}>
+                  <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center flex-shrink-0 shadow-inner ${lesson.status === 'past' ? 'bg-gray-500/10 border border-gray-500/20 text-gray-400' : 'bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30 text-primary-400'}`}>
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 leading-none">{dayInfo.short}</span>
+                    <span className="text-xl font-bold leading-tight my-0.5">{new Date(lesson.scheduled_at).getDate()}</span>
+                    <span className="text-[10px] uppercase text-gray-400 leading-none">{new Date(lesson.scheduled_at).toLocaleDateString('ru-RU', { month: 'short' })}</span>
                   </div>
-                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setDetailLessonId(isDetail ? null : lesson.id)}>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-white font-medium truncate">{lesson.title}</h3>
-                      <span className={`px-1.5 py-0.5 text-xs rounded ${lesson.status === 'past' ? 'bg-gray-500/20 text-gray-400' : 'bg-green-500/20 text-green-400'}`}>{lesson.status === 'past' ? 'Прошедшее' : 'Предстоящее'}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-gray-500 mt-1 flex-wrap">
-                      <span>{new Date(lesson.scheduled_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} МСК</span>
-                      <span className="flex items-center gap-1 min-w-0">
-                        <Users className="w-3 h-3 flex-shrink-0" />
-                        <span className="truncate">
-                          {lesson.students?.length
-                            ? lesson.students.slice(0, 2).map(s => s.full_name).join(', ') + (lesson.students.length > 2 ? ` +${lesson.students.length - 2}` : '')
-                            : 'Нет учеников'}
-                        </span>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <h3 className="text-white font-semibold text-base sm:text-lg break-words">{lesson.title}</h3>
+                      <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${lesson.status === 'past' ? 'bg-gray-500/10 text-gray-400 border border-gray-500/20' : 'bg-green-500/10 text-green-400 border border-green-500/20'}`}>
+                        {lesson.status === 'past' ? 'Прошедшее' : 'Предстоящее'}
                       </span>
-                      <span className="flex items-center gap-1"><StickyNote className="w-3 h-3" /> {lesson.notes?.length || 0}</span>
-                      {hasStudentComments(lesson) && (
-                        <span className="flex items-center gap-1">
-                          <span className="w-2 h-2 bg-green-400 rounded-full" title="Есть комментарий от ученика" />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-300 mt-2">
+                      <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                        <Clock className="w-3.5 h-3.5 text-primary-400" />
+                        {new Date(lesson.scheduled_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} МСК ({dayInfo.full})
+                      </span>
+                      <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40 truncate max-w-xs">
+                        <Users className="w-3.5 h-3.5 text-primary-400" />
+                        Ученики: {lesson.students?.length ? lesson.students.slice(0, 2).map(s => s.full_name).join(', ') + (lesson.students.length > 2 ? ` +${lesson.students.length - 2}` : '') : 'Нет учеников'}
+                      </span>
+                      <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                        <StickyNote className="w-3.5 h-3.5 text-primary-400" />
+                        {lesson.notes?.length || 0} заметок
+                        {hasStudentComments(lesson) && <span className="w-2 h-2 bg-green-400 rounded-full ml-0.5" title="Есть комментарий от ученика" />}
+                      </span>
+                      {lesson.attachments?.length > 0 && (
+                        <span className="flex items-center gap-1.5 bg-dark-bg px-2.5 py-1 rounded-lg border border-dark-border/40">
+                          <Paperclip className="w-3.5 h-3.5 text-primary-400" />
+                          {lesson.attachments.length} файлов
                         </span>
                       )}
-                      <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" /> {lesson.attachments?.length || 0}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button onClick={(e) => { e.stopPropagation(); setConfirmDeleteLesson(lesson.id) }} className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg transition-colors" title="Удалить"><Trash2 className="w-4 h-4" /></button>
-                    <button onClick={(e) => { e.stopPropagation(); setDetailLessonId(isDetail ? null : lesson.id) }} className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg transition-colors">
-                      {isDetail ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </button>
+
+                  <div className="flex items-center gap-2 flex-shrink-0 self-center">
+                    <button onClick={(e) => { e.stopPropagation(); setConfirmDeleteLesson(lesson.id) }} className="w-8 h-8 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-gray-400 hover:text-red-400 hover:border-red-500/30 transition-colors" title="Удалить"><Trash2 className="w-4 h-4" /></button>
+                    <div className={`w-8 h-8 rounded-full bg-dark-bg border border-dark-border flex items-center justify-center text-gray-400 transition-transform ${isDetail ? 'rotate-180 bg-primary-500/20 text-primary-400 border-primary-500/30' : ''}`}>
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
                   </div>
                 </div>
-                {isDetail && <LessonDetail lessonId={lesson.id} onClose={() => setDetailLessonId(null)} />}
+                {isDetail && <div className="border-t border-dark-border/60 p-4 sm:p-5 bg-dark-bg/20"><LessonDetail lessonId={lesson.id} onClose={() => setDetailLessonId(null)} /></div>}
               </div>
             )
           })}

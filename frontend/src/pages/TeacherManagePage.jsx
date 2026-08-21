@@ -955,7 +955,7 @@ function JsonImportModal({ title, template, onImport, onClose, forcePrompt, flat
             <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-xs cursor-pointer hover:border-primary-500/50 transition-colors ${uploading ? 'opacity-50 pointer-events-none' : ''}`}>
               <Paperclip className="w-3.5 h-3.5 text-primary-400" />
               {uploading === 'document' ? 'Загрузка...' : 'Загрузить документы'}
-              <input type="file" accept=".pdf,.xls,.xlsx,.csv,.txt,.zip" multiple hidden onChange={(e) => handleUpload(e, 'document')} />
+              <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.xlsb,.ppt,.pptx,.ods,.odt,.csv,.txt,.rtf,.zip,.rar,.7z" multiple hidden onChange={(e) => handleUpload(e, 'document')} />
             </label>
           </div>
           {uploads.length > 0 && (
@@ -1161,8 +1161,8 @@ code — задание на программирование (поле is_code_
 
       {/* Фильтры */}
       <div className="card">
-        <div className="flex flex-wrap gap-3">
-          <div className="flex-1 min-w-[200px]">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1 min-w-0">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -1170,9 +1170,10 @@ code — задание на программирование (поле is_code_
                 className="w-full bg-dark-bg border border-dark-border rounded-lg pl-9 pr-3 py-2 text-white text-sm placeholder-gray-500" />
             </div>
           </div>
-          <select value={filterNumber || ''} onChange={(e) => setFilterNumber(e.target.value ? parseInt(e.target.value) : null)}
-            className="bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-white text-sm">
-            <option value="">Все номера</option>
+          <div className="flex gap-2 flex-wrap sm:flex-nowrap">
+            <select value={filterNumber || ''} onChange={(e) => setFilterNumber(e.target.value ? parseInt(e.target.value) : null)}
+              className="bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-white text-sm flex-1 sm:flex-none">
+              <option value="">Все номера</option>
                             {(() => {
                   const nums = []
                   for (let i = 1; i <= 27; i++) {
@@ -1186,12 +1187,13 @@ code — задание на программирование (поле is_code_
                     <option key={n.value} value={n.value}>{n.label}</option>
                   ))
                 })()}
-          </select>
-          <select value={filterTopic} onChange={(e) => setFilterTopic(e.target.value)}
-            className="bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-white text-sm">
-            <option value="">Все темы</option>
-            {topics?.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
+            </select>
+            <select value={filterTopic} onChange={(e) => setFilterTopic(e.target.value)}
+              className="bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-white text-sm flex-1 sm:max-w-[260px] truncate">
+              <option value="">Все темы</option>
+              {topics?.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -1230,33 +1232,38 @@ code — задание на программирование (поле is_code_
         <div className="space-y-2">
           {filteredTasks.map(task => (
             <div key={task.id} className="card">
-              <div className="flex items-center gap-3">
-                <span className="px-2 py-1 bg-primary-500/20 text-primary-400 text-xs rounded font-mono">#{task.id}</span>
-                <span className="px-2 py-1 bg-dark-bg text-gray-400 text-xs rounded">№{task.number >= 19 && task.number <= 21 ? '19-21' : task.number}</span>
-                {task.answer_table_rows > 0 && (
-                  <span className="px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded flex items-center gap-1">
-                    <Table className="w-3 h-3" /> {task.answer_table_rows}×2
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
+                  <span className="px-2 py-1 bg-primary-500/20 text-primary-400 text-xs rounded font-mono shrink-0">#{task.id}</span>
+                  <span className="px-2 py-1 bg-dark-bg text-gray-400 text-xs rounded shrink-0">№{task.number >= 19 && task.number <= 21 ? '19-21' : task.number}</span>
+                  {task.answer_table_rows > 0 && (
+                    <span className="px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded flex items-center gap-1 shrink-0">
+                      <Table className="w-3 h-3" /> {task.answer_table_rows}×2
+                    </span>
+                  )}
+                  <span className="text-white text-sm font-medium break-words">{task.title}</span>
+                  {task.topic && <span className="text-xs text-gray-500">({task.topic})</span>}
+                  {task.is_code_task && <Code className="w-4 h-4 text-green-400 shrink-0" title="Код" />}
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/50 w-full sm:w-auto">
+                  <span className={`px-2 py-0.5 rounded text-xs ${
+                    task.difficulty === 'easy' ? 'bg-green-500/20 text-green-400' :
+                    task.difficulty === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
+                    'bg-red-500/20 text-red-400'
+                  }`}>
+                    {task.difficulty === 'easy' ? 'Легко' : task.difficulty === 'medium' ? 'Средне' : 'Сложно'}
                   </span>
-                )}
-                <span className="text-white text-sm flex-1 truncate">{task.title}</span>
-                <span className="text-xs text-gray-500">{task.topic}</span>
-                {task.is_code_task && <Code className="w-4 h-4 text-green-400" />}
-                <span className={`px-2 py-0.5 rounded text-xs ${
-                  task.difficulty === 'easy' ? 'bg-green-500/20 text-green-400' :
-                  task.difficulty === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
-                  'bg-red-500/20 text-red-400'
-                }`}>
-                  {task.difficulty === 'easy' ? 'Легко' : task.difficulty === 'medium' ? 'Средне' : 'Сложно'}
-                </span>
-                <div className="flex gap-1">
-                  <button onClick={() => { setEditingTask(task); setShowForm(true) }}
-                    className="p-1.5 text-gray-400 hover:text-white rounded hover:bg-dark-bg">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => setConfirmDeleteTask(task.id)}
-                    className="p-1.5 text-gray-400 hover:text-red-400 rounded hover:bg-dark-bg">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex gap-1">
+                    <button onClick={() => { setEditingTask(task); setShowForm(true) }}
+                      className="p-1.5 text-gray-400 hover:text-white rounded hover:bg-dark-bg" title="Редактировать">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setConfirmDeleteTask(task.id)}
+                      className="p-1.5 text-gray-400 hover:text-red-400 rounded hover:bg-dark-bg" title="Удалить">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1841,14 +1848,14 @@ function TeachersTab() {
         {teachers && teachers.length > 0 ? (
           <div className="space-y-2">
             {teachers.map(t => (
-              <div key={t.id} className="flex items-center justify-between gap-3 p-3 bg-dark-bg rounded-lg border border-dark-border/50">
+              <div key={t.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-dark-bg rounded-lg border border-dark-border/55">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-full bg-primary-500/20 text-primary-400 flex items-center justify-center font-bold shrink-0">
                     {(t.full_name || '?')[0]}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-white text-sm font-medium flex items-center gap-2">
-                      <span className="truncate">{t.full_name}</span>
+                    <p className="text-white text-sm font-medium flex items-center gap-2 flex-wrap">
+                      <span className="break-words">{t.full_name}</span>
                       {t.is_root_teacher && (
                         <span className="px-1.5 py-0.5 bg-primary-500/20 text-primary-400 text-xs rounded shrink-0">Root</span>
                       )}
@@ -1858,9 +1865,9 @@ function TeachersTab() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-right mr-2">
-                    <p className="text-xs text-gray-500">Регистрация</p>
+                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/40 w-full sm:w-auto flex-wrap">
+                  <div className="text-left sm:text-right mr-2">
+                    <p className="text-[10px] text-gray-500">Регистрация</p>
                     <p className="text-xs text-gray-400">{new Date(t.created_at).toLocaleDateString('ru-RU')}</p>
                   </div>
                   <button
@@ -1912,7 +1919,7 @@ function TeachersTab() {
 
       {/* Модалка: подробная информация о преподавателе */}
       {selectedTeacher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setSelectedTeacher(null)}>
+        <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/60" onClick={() => setSelectedTeacher(null)}>
           <div className="card max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -2415,13 +2422,13 @@ code — задание на программирование (поле is_code_
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-dark-border/50 pb-2">
+      <div className="flex gap-2 border-b border-dark-border/50 pb-2 overflow-x-auto flex-nowrap">
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors ${
+            className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap shrink-0 ${
               activeTab === tab.id ? 'bg-primary-500/20 text-primary-400' : 'text-gray-400 hover:text-white'
             }`}>
-            <tab.icon className="w-4 h-4" />
+            <tab.icon className="w-4 h-4 shrink-0" />
             {tab.label}
           </button>
         ))}
@@ -2488,14 +2495,16 @@ code — задание на программирование (поле is_code_
             <div className="space-y-3">
               {hwPresets.map(preset => (
                 <div key={preset.id} className="card">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-white font-semibold">{preset.name}</h3>
-                      {preset.is_private && (
-                        <span className="ml-2 px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватная</span>
-                      )}
-                      {preset.description && <p className="text-gray-400 text-sm mt-1">{preset.description}</p>}
-                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-white font-semibold break-words">{preset.name}</h3>
+                        {preset.is_private && (
+                          <span className="px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватная</span>
+                        )}
+                      </div>
+                      {preset.description && <p className="text-gray-400 text-sm mt-1 break-words">{preset.description}</p>}
+                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 flex-wrap">
                         <span>{preset.task_ids?.length || preset.task_order?.length || 0} заданий</span>
                         {preset.custom_tasks?.length > 0 && (
                           <span className="text-primary-400">{preset.custom_tasks.length} своих</span>
@@ -2512,16 +2521,16 @@ code — задание на программирование (поле is_code_
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/50 w-full sm:w-auto justify-end">
                       {(preset.is_owner || !preset.is_private) && (
                         <>
                           <button onClick={() => { setEditingPreset(preset); setShowEditor(true) }}
-                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg">
+                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg" title="Редактировать">
                             <Edit className="w-4 h-4" />
                           </button>
                           {preset.is_owner && (
                             <button onClick={() => setConfirmDeleteHw(preset)}
-                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg">
+                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg" title="Удалить">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
@@ -2572,14 +2581,16 @@ code — задание на программирование (поле is_code_
             <div className="space-y-3">
               {varPresets.map(preset => (
                 <div key={preset.id} className="card">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-white font-semibold">{preset.name}</h3>
-                      {preset.is_private && (
-                        <span className="ml-2 px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватный</span>
-                      )}
-                      {preset.description && <p className="text-gray-400 text-sm mt-1">{preset.description}</p>}
-                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-white font-semibold break-words">{preset.name}</h3>
+                        {preset.is_private && (
+                          <span className="px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватный</span>
+                        )}
+                      </div>
+                      {preset.description && <p className="text-gray-400 text-sm mt-1 break-words">{preset.description}</p>}
+                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 flex-wrap">
                         <span>{preset.task_ids?.length || 0} заданий</span>
                         <span>Создано: {new Date(preset.created_at).toLocaleDateString('ru-RU')} МСК</span>
                       </div>
@@ -2593,16 +2604,16 @@ code — задание на программирование (поле is_code_
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/50 w-full sm:w-auto justify-end">
                       {(preset.is_owner || !preset.is_private) && (
                         <>
                           <button onClick={() => { setEditingPreset(preset); setShowEditor(true) }}
-                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg">
+                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg" title="Редактировать">
                             <Edit className="w-4 h-4" />
                           </button>
                           {preset.is_owner && (
                             <button onClick={() => setConfirmDeleteVar(preset)}
-                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg">
+                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg" title="Удалить">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
@@ -2641,14 +2652,16 @@ code — задание на программирование (поле is_code_
             <div className="space-y-3">
               {lessonPresets.map(preset => (
                 <div key={preset.id} className="card">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-white font-semibold">{preset.name}</h3>
-                      {preset.is_private && (
-                        <span className="ml-2 px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватный</span>
-                      )}
-                      {preset.description && <p className="text-gray-400 text-sm mt-1">{preset.description}</p>}
-                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-white font-semibold break-words">{preset.name}</h3>
+                        {preset.is_private && (
+                          <span className="px-1.5 py-0.5 bg-red-500/20 text-red-400 text-xs rounded inline-block">Приватный</span>
+                        )}
+                      </div>
+                      {preset.description && <p className="text-gray-400 text-sm mt-1 break-words">{preset.description}</p>}
+                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 flex-wrap">
                         <span className="flex items-center gap-1"><Paperclip className="w-3 h-3" /> {preset.files?.length || 0} файлов</span>
                         <span>Создано: {new Date(preset.created_at).toLocaleDateString('ru-RU')} МСК</span>
                       </div>
@@ -2662,16 +2675,16 @@ code — задание на программирование (поле is_code_
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-border/50 w-full sm:w-auto justify-end">
                       {(preset.is_owner || !preset.is_private) && (
                         <>
                           <button onClick={() => { setEditingPreset(preset); setShowEditor(true) }}
-                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg">
+                            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-bg" title="Редактировать">
                             <Edit className="w-4 h-4" />
                           </button>
                           {preset.is_owner && (
                             <button onClick={() => setConfirmDeleteLessonPreset(preset)}
-                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg">
+                              className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-bg" title="Удалить">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
