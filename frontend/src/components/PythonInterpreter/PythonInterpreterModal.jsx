@@ -144,7 +144,28 @@ export default function PythonInterpreterModal({ open, onClose }) {
         }
       });
 
-      await pyodide.runPythonAsync(editorValue);
+      let timeoutId;
+      const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => {
+          try {
+            if (typeof pyodide.interruptExecution === 'function') {
+              pyodide.interruptExecution();
+            }
+          } catch (err) {
+            console.error('Interrupt error:', err);
+          }
+          reject(new Error('Превышено время выполнения (10 секунд). Процесс прерван из-за возможного бесконечного цикла.'));
+        }, 10000);
+      });
+
+      try {
+        await Promise.race([
+          pyodide.runPythonAsync(editorValue),
+          timeoutPromise
+        ]);
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       pyodide.setStdout({ batched: () => {} });
       pyodide.setStderr({ batched: () => {} });
