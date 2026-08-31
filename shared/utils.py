@@ -138,12 +138,26 @@ def evaluate_answers(
         return correct_units == total_units, percentage, correct_units, total_units
 
     elif scoring_rule == SCORING_TASK_26:
-        # 2 ячейки: [a, b]. По 1 баллу за каждое число на своей позиции (максимум 2).
+        # 2 ячейки: [a, b]. По 1 баллу за каждое число на своей позиции ИЛИ 1 балл если есть оба значения, но не на своих местах.
+        if len(correct_norm) == 4:
+            correct_norm = correct_norm[:2]
         if len(correct_norm) != 2:
             return (True, 100.0, 1, 1) if student_norm == correct_norm else (False, 0.0, 0, 1)
+        
         s1 = student_norm[0] if len(student_norm) > 0 else ''
         s2 = student_norm[1] if len(student_norm) > 1 else ''
-        correct_units = int(s1 == correct_norm[0]) + int(s2 == correct_norm[1])
+        c1, c2 = correct_norm[0], correct_norm[1]
+
+        pos_correct = int(s1 == c1) + int(s2 == c2)
+        both_present = set([s1, s2]) == set([c1, c2])
+
+        if pos_correct == 2:
+            correct_units = 2
+        elif pos_correct >= 1 or both_present:
+            correct_units = 1
+        else:
+            correct_units = 0
+
         if correct_units == 2:
             return True, 100.0, 2, 2
         return False, (correct_units / 2 * 100), correct_units, 2
