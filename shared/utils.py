@@ -62,7 +62,6 @@ def normalize_answer(answer: str, case_sensitive: bool = False) -> str:
 SCORING_ALL_OR_NOTHING = "all_or_nothing"
 SCORING_TABLE_ROWS = "table_rows"
 SCORING_TASK_26 = "task_26"
-SCORING_TASK_27 = "task_27"
 
 
 def get_task_scoring_rule(task_number: int, table_rows: int = 0, max_score: int = 1) -> str:
@@ -77,10 +76,8 @@ def get_task_scoring_rule(task_number: int, table_rows: int = 0, max_score: int 
       строк — 1 балл за каждую полностью верную строку
     - Остальные (1-25, включая таблицу задания 25 до 10 строк): всё или ничего
     """
-    if task_number == 26:
+    if task_number in (26, 27):
         return SCORING_TASK_26
-    if task_number == 27:
-        return SCORING_TASK_27
     if (table_rows or 0) > 0 and (task_number in (19, 20, 21) or max_score == table_rows):
         return SCORING_TABLE_ROWS
     return SCORING_ALL_OR_NOTHING
@@ -114,7 +111,6 @@ def evaluate_answers(
         total = {
             SCORING_TABLE_ROWS: table_rows or 1,
             SCORING_TASK_26: 2,
-            SCORING_TASK_27: 2,
         }.get(scoring_rule, 1)
         return False, 0.0, 0, total
 
@@ -148,21 +144,6 @@ def evaluate_answers(
         s1 = student_norm[0] if len(student_norm) > 0 else ''
         s2 = student_norm[1] if len(student_norm) > 1 else ''
         correct_units = int(s1 == correct_norm[0]) + int(s2 == correct_norm[1])
-        if correct_units == 2:
-            return True, 100.0, 2, 2
-        return False, (correct_units / 2 * 100), correct_units, 2
-
-    elif scoring_rule == SCORING_TASK_27:
-        # 2 пары: [a1, a2, b1, b2]. По 1 баллу за каждую полностью верную строку (максимум 2).
-        if len(correct_norm) != 4:
-            return (True, 100.0, 1, 1) if student_norm == correct_norm else (False, 0.0, 0, 1)
-        s1 = student_norm[0] if len(student_norm) > 0 else ''
-        s2 = student_norm[1] if len(student_norm) > 1 else ''
-        s3 = student_norm[2] if len(student_norm) > 2 else ''
-        s4 = student_norm[3] if len(student_norm) > 3 else ''
-        pair1_ok = s1 == correct_norm[0] and s2 == correct_norm[1]
-        pair2_ok = s3 == correct_norm[2] and s4 == correct_norm[3]
-        correct_units = int(pair1_ok) + int(pair2_ok)
         if correct_units == 2:
             return True, 100.0, 2, 2
         return False, (correct_units / 2 * 100), correct_units, 2

@@ -56,6 +56,8 @@ Thumbs.db
 # Database
 *.db
 *.sqlite
+*.sql
+*.tar.gz
 
 # Uploaded files (student data, not part of the code)
 backend/uploads/
